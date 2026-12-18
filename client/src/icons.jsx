@@ -1,7 +1,7 @@
 import React from 'react';
 import { JIAN_GLYPH_PATH } from './jian-glyph.js';
 
-/** 墨简 mark: a round ink seal with a cream 简 and a small cinnabar dot. */
+/** 简墨 mark: a round ink seal with a cream 简 and a small cinnabar dot. */
 export function ResumeMark({ size = 18 }) {
   return (
     <svg

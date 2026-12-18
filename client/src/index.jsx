@@ -20,26 +20,11 @@ function SidebarIcon({ size = 18, active = false }) {
 }
 
 export const name = 'dsh-resume-latex-client';
-export const inject = ['slots', 'uiWorkspace'];
+export const inject = ['slots'];
 
 export function apply(ctx) {
-  const aiBridge = {
-    /**
-     * Open a new DSH conversation (in the current/most recent workspace) with
-     * the prompt prefilled in its composer. startSession navigates to the
-     * conversation and keeps any existing draft by appending with `append`.
-     */
-    askDSH(prompt) {
-      const workspace = ctx.uiWorkspace;
-      if (!workspace || typeof workspace.startSession !== 'function') {
-        throw new Error('DSH 对话服务暂不可用。');
-      }
-      workspace.startSession(undefined, { prompt, whenDraftExists: 'append' });
-    },
-  };
-
   function MainPanel() {
-    return <ResumeApp aiBridge={aiBridge} />;
+    return <ResumeApp />;
   }
 
   // One left-rail entry that selects the full main-column workbench.
@@ -52,6 +37,6 @@ export function apply(ctx) {
     name: 'sidebar.panellist',
     id: PANEL_ID,
     order: 2,
-    label: () => '墨简',
+    label: () => '简墨',
   }, SidebarIcon));
 }

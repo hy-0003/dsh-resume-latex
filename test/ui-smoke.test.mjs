@@ -24,12 +24,32 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-resume-latex-e2e-'));
   const store = new ResumeStore({ dataDir });
   let routeHandler;
+  let fakeModelReply = () => ({ reply: '好的。', resume: null });
+  const llmCalls = [];
   const fakeRouteCtx = {
     webServer: {
       register(route) {
         routeHandler = route.handler;
         return () => {};
       },
+    },
+    get(name) {
+      if (name === 'llm') {
+        return {
+          stream(options) {
+            llmCalls.push(options);
+            const result = fakeModelReply(options);
+            return (async function* generate() {
+              yield { type: 'text-delta', text: JSON.stringify(result) };
+              yield { type: 'finish', reason: { kind: 'completed' } };
+            })();
+          },
+        };
+      }
+      if (name === 'agentDefaultModel') {
+        return { currentSelection: () => ({ provider: 'fake-provider', model: 'fake-model' }) };
+      }
+      return undefined;
     },
   };
   registerRoutes(fakeRouteCtx, store, console);
@@ -83,12 +103,6 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     assert.equal(typeof client.apply, 'function');
 
     const registrations = {};
-    const sessionCalls = [];
-    const uiWorkspace = {
-      startSession(workspaceId, options) {
-        sessionCalls.push({ workspaceId, options });
-      },
-    };
     const slots = {
       inject(name, register) { register(); },
       register(options, component) {
@@ -97,11 +111,11 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
         return () => {};
       },
     };
-    client.apply({ slots, uiWorkspace });
+    client.apply({ slots });
     assert.ok(registrations['main:dsh-resume-latex']?.component);
     const sidebar = registrations['sidebar.panellist:dsh-resume-latex'];
     assert.ok(sidebar);
-    assert.equal(sidebar.options.label(), '墨简');
+    assert.equal(sidebar.options.label(), '简墨');
 
     const React = require('react');
     const { render, screen, fireEvent, waitFor, within, cleanup: unmount } = await import('@testing-library/react');
@@ -281,9 +295,12 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     }, { timeout: 90000 });
     console.log('TEST: all stages completed');
 
-    // DSH 执笔 tab: a small heading + guidance + one dialog box.
+    // DSH 执笔 tab: an in-panel conversation backed by DSH's default model —
+    // no workspace Session is created and the transcript stays inside the panel.
     fireEvent.click(screen.getByRole('tab', { name: 'DSH 执笔' }));
     await screen.findByRole('heading', { name: '让 DSH 执笔' });
+    assert.ok(screen.getByText('发送后可在 DSH 对话里继续聊。'));
+    assert.equal(screen.queryByText(/告诉它你想怎么改/), null);
     const chatInput = document.querySelector('textarea.rl-chatinput');
     assert.ok(chatInput, 'AI dialog box missing');
     assert.equal(document.querySelectorAll('textarea').length, 1, 'AI tab should contain only the dialog textarea');
@@ -291,17 +308,38 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     assert.equal(document.querySelector('.rl-recipe'), null);
     assert.equal(screen.queryByText('我的素材'), null);
     assert.equal(screen.queryByText('它是怎么工作的'), null);
-    assert.ok(chatInput.getAttribute('placeholder').includes('比如'));
+    assert.equal(chatInput.getAttribute('placeholder'), null);
+    assert.equal(document.querySelectorAll('[placeholder]').length, 0);
     assert.equal(screen.getByRole('button', { name: '发给 DSH' }).disabled, true);
-    fireEvent.change(chatInput, { target: { value: '把实习第一条改短一点' } });
+
+    fakeModelReply = () => ({ reply: '要先看你的目标岗位。', resume: null });
+    fireEvent.change(chatInput, { target: { value: '我想申产品经理' } });
     fireEvent.click(screen.getByRole('button', { name: '发给 DSH' }));
-    await waitFor(() => assert.equal(sessionCalls.length, 1));
-    assert.equal(sessionCalls[0].workspaceId, undefined);
-    assert.equal(sessionCalls[0].options.whenDraftExists, 'append');
-    assert.ok(sessionCalls[0].options.prompt.includes('把实习第一条改短一点'));
-    assert.ok(sessionCalls[0].options.prompt.includes('resume_latex_get'));
-    assert.ok(sessionCalls[0].options.prompt.includes('resume_latex_set'));
-    console.log('TEST: minimal AI dialog prefills DSH session');
+    await screen.findByText('要先看你的目标岗位。', {}, { timeout: 15000 });
+    assert.equal(llmCalls.length, 1);
+    assert.equal(llmCalls[0].provider, 'fake-provider');
+    assert.equal(llmCalls[0].model, 'fake-model');
+    assert.ok(llmCalls[0].system.includes('只输出一个 JSON 对象'));
+
+    fakeModelReply = () => {
+      const resume = JSON.parse(JSON.stringify(store.readResume()));
+      resume.basics.headline = '高级产品经理';
+      return { reply: '已按产品经理方向调整求职意向。', resume };
+    };
+    fireEvent.change(chatInput, { target: { value: '把求职意向改成高级产品经理' } });
+    fireEvent.click(screen.getByRole('button', { name: '发给 DSH' }));
+    await screen.findByText('已按产品经理方向调整求职意向。', {}, { timeout: 90000 });
+    assert.equal(store.readResume().basics.headline, '高级产品经理');
+    await waitFor(() => {
+      const state = store.readState();
+      assert.equal(state.lastCompile?.ok, true, state.lastCompile?.error);
+      assert.equal(state.lastCompile.atRev, state.rev);
+    }, { timeout: 90000 });
+    assert.equal(llmCalls.length, 2);
+    assert.ok(llmCalls[1].messages[0].content[0].text.includes('我想申产品经理'));
+    assert.ok(llmCalls[1].messages[0].content[0].text.includes('要先看你的目标岗位。'));
+    assert.ok(screen.getByText('已更新简历'));
+    console.log('TEST: DSH 执笔 in-panel chat edits & compiles the resume');
   } finally {
     cleanup();
     server.close();

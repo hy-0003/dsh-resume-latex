@@ -9,6 +9,7 @@ import { latexEscape, latexInline, latexBlock, webLink, renderResumeTex } from '
 import { ResumeStore } from '../lib/store.js';
 import { listTemplates, renderTemplate, templatePreviewPath, SAMPLE_RESUME_PATH } from '../lib/templates.js';
 import { apiPath } from '../client/src/api.js';
+import { parseModelReply } from '../lib/chat.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sample = JSON.parse(fs.readFileSync(SAMPLE_RESUME_PATH, 'utf8'));
@@ -159,7 +160,7 @@ test('store revision, conflict, template switching, fork reset and archives', ()
   }
 });
 
-test('host plugin registers resume tools, profile memory and the DSH system prompt section', async () => {
+test('host plugin registers resume tools, profile memory and no global system prompt section', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-resume-latex-plugin-'));
   try {
     const { apply } = await import('../lib/plugin.js');
@@ -191,12 +192,17 @@ test('host plugin registers resume tools, profile memory and the DSH system prom
     const get = tools.find((t) => t.name === 'resume_latex_get');
     const got = JSON.parse(await get.execute({}));
     assert.ok(got.profile.includes('真实经历：做过项目 A'));
-    assert.equal(sections.length, 1);
-    assert.equal(sections[0].name, 'plugin:dsh-resume-latex');
-    assert.ok(sections[0].text.includes('resume_latex_set_profile'));
-    assert.ok(sections[0].text.includes('我的素材'));
+    assert.equal(sections.length, 0, 'no global prompt should leak into ordinary DSH sessions');
     assert.equal(capturedRoute?.path, '/dsh-resume-latex/api');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('in-panel chat parses fenced JSON replies and rejects unreadable ones', () => {
+  const parsed = parseModelReply('```json\n{"reply":"改好了。","resume":null}\n```');
+  assert.equal(parsed.reply, '改好了。');
+  assert.equal(parsed.resume, null);
+  assert.throws(() => parseModelReply('这不是 JSON'), /JSON/);
+  assert.throws(() => parseModelReply(''), /没有返回内容/);
 });

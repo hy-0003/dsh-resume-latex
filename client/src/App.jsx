@@ -16,7 +16,7 @@ function overviewNeedsCompile(o) {
   return !lc || lc.atRev !== o.rev;
 }
 
-export function ResumeApp({ aiBridge }) {
+export function ResumeApp() {
   const [overview, setOverview] = useState(null);
   const [draft, setDraft] = useState(null);
   const [view, setView] = useState('edit');
@@ -45,6 +45,7 @@ export function ResumeApp({ aiBridge }) {
   const sourceDirtyRef = useRef(false);
   const sourceBaseRevRef = useRef(0);
   const noticeTimerRef = useRef(null);
+  const chatBusyRef = useRef(false);
 
   function showNotice(text) {
     setNotice(text);
@@ -421,17 +422,23 @@ export function ResumeApp({ aiBridge }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function askDSH(prompt) {
-    if (!aiBridge || typeof aiBridge.askDSH !== 'function') {
-      setError('当前环境没有可用的 DSH 对话服务。');
-      return false;
-    }
+  async function sendChat(message, history) {
+    // The model works on the saved resume. Never send while a local edit is
+    // still debounced or a conflict is waiting for the user.
+    const ready = await ensureSaved();
+    if (!ready) return { ok: false, error: '请先处理未保存的修改或版本冲突。' };
+    chatBusyRef.current = true;
     try {
-      aiBridge.askDSH(prompt);
-      return true;
+      const res = await apiSend('POST', '/chat', { message, history });
+      if (res && res.ok && res.overview) {
+        acceptOverview(res.overview);
+        if (viewRef.current === 'source') void loadSource();
+      }
+      return res && typeof res === 'object' ? res : { ok: false, error: 'AI 请求失败。' };
     } catch (e) {
-      setError(`打开 DSH 对话失败：${errorText(e)}`);
-      return false;
+      return { ok: false, error: errorText(e) };
+    } finally {
+      chatBusyRef.current = false;
     }
   }
 
@@ -462,6 +469,7 @@ export function ResumeApp({ aiBridge }) {
     let stopped = false;
     const tick = async () => {
       if (document.visibilityState === 'hidden') return;
+      if (chatBusyRef.current) return;
       try {
         const res = await apiGet('/overview');
         if (stopped || !res.ok) return;
@@ -523,7 +531,7 @@ export function ResumeApp({ aiBridge }) {
     const sinceEdit = Date.now() - lastEditAtRef.current;
     const delay = Math.max(300, QUIET_COMPILE_MS - sinceEdit);
     const timer = setTimeout(() => {
-      if (dirtyRef.current || savingRef.current || compileBusyRef.current || blockedRef.current) return;
+      if (dirtyRef.current || savingRef.current || compileBusyRef.current || blockedRef.current || chatBusyRef.current) return;
       void runCompile();
     }, delay);
     return () => clearTimeout(timer);
@@ -552,7 +560,7 @@ export function ResumeApp({ aiBridge }) {
       <div className="rl-root">
         <style>{css}</style>
         <div className="rl-loading">
-          <h1>无法打开墨简</h1>
+          <h1>无法打开简墨</h1>
           <p>{loadError}</p>
         </div>
       </div>
@@ -563,7 +571,7 @@ export function ResumeApp({ aiBridge }) {
     return (
       <div className="rl-root">
         <style>{css}</style>
-        <div className="rl-loading">正在加载墨简…</div>
+        <div className="rl-loading">正在加载简墨…</div>
       </div>
     );
   }
@@ -598,7 +606,7 @@ export function ResumeApp({ aiBridge }) {
         <div className="rl-brand">
           <span className="rl-brand-mark"><ResumeMark size={22} /></span>
           <div className="rl-brand-text">
-            <div className="rl-title">墨简<span className="rl-title-tail">LaTeX 简历</span></div>
+            <div className="rl-title">简墨<span className="rl-title-tail">LaTeX 简历</span></div>
             <div className="rl-subtitle">
               {activeTemplate ? activeTemplate.name : overview.activeTemplateId}
               {overview.sourceMode === 'forked' ? ' · 独立源码' : ''}
@@ -737,7 +745,7 @@ export function ResumeApp({ aiBridge }) {
         ) : null}
 
         {view === 'ai' ? (
-          <AssistantView onAsk={askDSH} />
+          <AssistantView onSend={sendChat} />
         ) : null}
 
         {view === 'source' ? (

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Mojian · LaTeX resume workbench",
-    "description": "Mojian: pick a Chinese XeLaTeX resume template, write with a form or DSH chat, preview live and export PDF; LaTeX users can view, edit and recompile the source. Resume data and sources stay on this machine. Open “Mojian” in the left sidebar, or ask DSH to update your resume with the resume tools."
+    "title": "Jianmo · LaTeX resume workbench",
+    "description": "Jianmo: pick a Chinese XeLaTeX resume template, write with a form or the in-panel “DSH 执笔” chat, preview live and export PDF; LaTeX users can view, edit and recompile the source. Resume data and sources stay on this machine. Open “Jianmo” in the left sidebar."
   }
 }
