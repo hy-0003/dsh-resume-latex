@@ -25,7 +25,7 @@ export const BASIC_KEYS = [
 
 export const BASIC_FIELDS = [
   { key: 'name', label: '姓名', placeholder: '林知远', span: 1 },
-  { key: 'headline', label: '求职意向 / 一句话定位', placeholder: '前端开发工程师', span: 1 },
+  { key: 'headline', label: '求职意向', placeholder: '前端开发工程师', span: 1 },
   { key: 'email', label: '邮箱', placeholder: 'name@example.com', span: 1 },
   { key: 'phone', label: '电话', placeholder: '138-0000-0000', span: 1 },
   { key: 'location', label: '所在城市', placeholder: '上海', span: 1 },

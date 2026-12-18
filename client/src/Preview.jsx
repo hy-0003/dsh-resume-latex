@@ -7,16 +7,12 @@ import React from 'react';
 export function PreviewPane({ overview, pdfSrc, compiling, needsCompile }) {
   const last = overview?.lastCompile;
   const failed = !!last && last.ok === false && !needsCompile;
-  const meta = last && last.ok
-    ? `${last.pages == null ? '–' : last.pages} 页 · ${(last.elapsedMs / 1000).toFixed(1)} s`
-    : '';
 
   return (
     <section className="rl-preview" aria-label="PDF 预览">
       <div className="rl-preview-head">
         <div className="rl-preview-title">PDF 预览</div>
         <div className="rl-preview-meta">
-          {meta && !needsCompile ? <span>{meta}</span> : null}
           {pdfSrc ? (
             <a className="rl-link" href={pdfSrc} target="_blank" rel="noreferrer">
               在新标签页打开
@@ -35,14 +31,11 @@ export function PreviewPane({ overview, pdfSrc, compiling, needsCompile }) {
         ) : null}
 
         {!pdfSrc && !failed ? (
-          <div className="rl-preview-empty">
-            <div className="rl-preview-empty-title">还没有 PDF</div>
-            <div className="rl-preview-empty-text">
-              {overview?.engine?.available === false
-                ? '没有找到本机 XeLaTeX。请先安装 TeX Live / MiKTeX / TinyTeX，然后重新打开这个面板。'
-                : '填写左侧内容后会自动编译，生成的 PDF 会显示在这里。'}
+          overview?.engine?.available === false ? (
+            <div className="rl-preview-empty">
+              <div className="rl-preview-empty-title">未找到 XeLaTeX</div>
             </div>
-          </div>
+          ) : null
         ) : null}
 
         {failed ? (
@@ -52,9 +45,6 @@ export function PreviewPane({ overview, pdfSrc, compiling, needsCompile }) {
             {Array.isArray(last.errorLines) && last.errorLines.length > 0 ? (
               <pre className="rl-error-lines">{last.errorLines.join('\n')}</pre>
             ) : null}
-            <div className="rl-preview-error-hint">
-              可以切到「LaTeX 源码」查看完整日志，或修改内容后自动重新编译。
-            </div>
           </div>
         ) : null}
 

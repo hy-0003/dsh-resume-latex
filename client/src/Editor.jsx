@@ -9,7 +9,7 @@ import {
   createSection,
 } from '../../shared/schema.js';
 
-function Field({ label, value, onChange, placeholder = '', span = 1, multiline = false, rows = 3 }) {
+function Field({ label, value, onChange, span = 1, multiline = false, rows = 3 }) {
   return (
     <label className="rl-field" style={span > 1 ? { gridColumn: 'span 2' } : undefined}>
       <span className="rl-label">{label}</span>
@@ -18,7 +18,6 @@ function Field({ label, value, onChange, placeholder = '', span = 1, multiline =
           className="rl-textarea"
           rows={rows}
           value={value ?? ''}
-          placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
         />
       ) : (
@@ -26,7 +25,6 @@ function Field({ label, value, onChange, placeholder = '', span = 1, multiline =
           className="rl-input"
           type="text"
           value={value ?? ''}
-          placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
         />
       )}
@@ -46,7 +44,6 @@ function BasicsEditor({ draft, changeDraft }) {
     <section className="rl-card">
       <div className="rl-card-head">
         <h2 className="rl-card-title">基本信息</h2>
-        <span className="rl-card-hint">固定在页首，显示在每一份 PDF 里</span>
       </div>
       <div className="rl-grid2">
         {BASIC_FIELDS.map((f) => (
@@ -54,27 +51,24 @@ function BasicsEditor({ draft, changeDraft }) {
             key={f.key}
             label={f.label}
             value={basics[f.key]}
-            placeholder={f.placeholder}
             span={f.span}
             onChange={(v) => setBasic(f.key, v)}
           />
         ))}
       </div>
       <div className="rl-extras">
-        <div className="rl-subtitle">其他信息（可选，如政治面貌、到岗时间、籍贯）</div>
+        <div className="rl-subtitle">其他信息</div>
         {extras.map((e, i) => (
           <div className="rl-extra-row" key={i}>
             <input
               className="rl-input"
               aria-label="其他信息的标签"
-              placeholder="标签"
               value={e.label}
               onChange={(ev) => changeDraft((d) => { d.basics.extras[i].label = ev.target.value; })}
             />
             <input
               className="rl-input"
               aria-label="其他信息的内容"
-              placeholder="内容"
               value={e.value}
               onChange={(ev) => changeDraft((d) => { d.basics.extras[i].value = ev.target.value; })}
             />
@@ -93,7 +87,7 @@ function BasicsEditor({ draft, changeDraft }) {
           className="rl-addbtn"
           onClick={() => changeDraft((d) => { d.basics.extras.push({ label: '', value: '' }); })}
         >
-          ＋ 添加其他信息
+          ＋ 添加
         </button>
       </div>
     </section>
@@ -148,7 +142,6 @@ function HighlightRow({ value, onChange, onRemove, onUp, onDown, canUp, canDown 
         className="rl-textarea rl-hl-input"
         rows={2}
         value={value}
-        placeholder="用动词开头写清做了什么、结果如何"
         onChange={(e) => onChange(e.target.value)}
       />
       <div className="rl-hl-tools">
@@ -209,7 +202,6 @@ function ItemEditor({ section, sectionIndex, itemIndex, item, totalItems, change
             key={f.key}
             label={f.label}
             value={item[f.key]}
-            placeholder={f.placeholder}
             span={f.span}
             onChange={(v) => patch(f.key, v)}
           />
@@ -217,10 +209,7 @@ function ItemEditor({ section, sectionIndex, itemIndex, item, totalItems, change
       </div>
       {BULLET_TYPES.has(section.type) ? (
         <div className="rl-bullets">
-          <div className="rl-bullets-head">
-            <span className="rl-subtitle">要点</span>
-            <span className="rl-hint">支持 **加粗** 与 [文字](https://…) 链接</span>
-          </div>
+          <div className="rl-subtitle">要点</div>
           {highlights.map((h, hi) => (
             <HighlightRow
               key={hi}
@@ -233,7 +222,6 @@ function ItemEditor({ section, sectionIndex, itemIndex, item, totalItems, change
               canDown={hi < highlights.length - 1}
             />
           ))}
-          {highlights.length === 0 ? <div className="rl-empty-line">还没有要点，点下面按钮添加。</div> : null}
           <button
             type="button"
             className="rl-addbtn"
@@ -312,7 +300,6 @@ function SectionCard({ section, index, total, changeDraft, dragId, setDragId, on
           value={section.title}
           onChange={(e) => patchSection((s) => { s.title = e.target.value; })}
         />
-        <span className="rl-chip">{def.label}</span>
         <label className="rl-mini-check" title="取消勾选后，这个模块不会出现在简历里">
           <input
             type="checkbox"
@@ -330,10 +317,9 @@ function SectionCard({ section, index, total, changeDraft, dragId, setDragId, on
         <div className="rl-sec-body">
           {section.type === 'summary' ? (
             <Field
-              label="简介正文（支持 **加粗** 与 [文字](url) 链接）"
+              label="简介内容"
               value={section.text}
               onChange={(v) => patchSection((s) => { s.text = v; })}
-              placeholder="2–4 行，说明你的定位和最强证据"
               multiline
               rows={4}
               span={2}
@@ -351,9 +337,6 @@ function SectionCard({ section, index, total, changeDraft, dragId, setDragId, on
                   changeDraft={changeDraft}
                 />
               ))}
-              {(section.items || []).length === 0 ? (
-                <div className="rl-empty-line">这个模块还没有条目，点下面按钮添加。</div>
-              ) : null}
               <button
                 type="button"
                 className="rl-addbtn"
@@ -373,8 +356,7 @@ function AddSectionCard({ changeDraft }) {
   return (
     <section className="rl-card rl-addsection">
       <div className="rl-card-head">
-        <h2 className="rl-card-title">＋ 添加模块</h2>
-        <span className="rl-card-hint">加在简历的最后，可在上面拖动或上下移动</span>
+        <h2 className="rl-card-title">添加模块</h2>
       </div>
       <div className="rl-addsection-grid">
         {SECTION_TYPES.map((def) => (
@@ -425,13 +407,10 @@ export function EditView({
         <div className="rl-scroll">
           {forked ? (
             <div className="rl-inline-banner">
-              <div>
-                <strong>当前使用的是独立 LaTeX 源码版本。</strong>
-                表单里的修改会保存，但不会改变这份源码生成的 PDF。
-              </div>
+              <div><strong>独立 LaTeX 源码</strong></div>
               <div className="rl-inline-banner-actions">
-                <button type="button" className="rl-btn" onClick={onGoSource}>去改源码</button>
-                <button type="button" className="rl-btn" onClick={onResetSource}>恢复模板生成</button>
+                <button type="button" className="rl-btn" onClick={onGoSource}>编辑源码</button>
+                <button type="button" className="rl-btn" onClick={onResetSource}>恢复模板</button>
               </div>
             </div>
           ) : null}
@@ -455,12 +434,9 @@ export function EditView({
 
           <div className="rl-editfoot">
             <div className="rl-editfoot-buttons">
-              <button type="button" className="rl-linkbtn" onClick={onLoadSample}>载入示例内容</button>
+              <button type="button" className="rl-linkbtn" onClick={onLoadSample}>载入示例</button>
               <span className="rl-sep">·</span>
-              <button type="button" className="rl-linkbtn rl-linkbtn-danger" onClick={onClear}>清空为空白简历</button>
-            </div>
-            <div className="rl-storage-note" title={overview.dataDir}>
-              内容保存在本机：{overview.dataDir}
+              <button type="button" className="rl-linkbtn rl-linkbtn-danger" onClick={onClear}>清空简历</button>
             </div>
           </div>
         </div>

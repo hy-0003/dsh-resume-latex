@@ -116,6 +116,7 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     console.log('TEST: overview loaded');
     assert.ok(screen.getByDisplayValue('林知远'));
     assert.ok(screen.getByText('墨蓝经典'));
+    assert.equal(document.querySelectorAll('[placeholder]').length, 0, 'form fields must not show placeholder hints');
 
     // Initial compile finishes automatically; the PDF iframe appears.
     await waitFor(() => {
@@ -198,7 +199,7 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     await previewResponse.arrayBuffer();
     const jadeCard = screen.getByRole('heading', { name: '青瓷极简' }).closest('article');
     assert.ok(jadeCard);
-    fireEvent.click(within(jadeCard).getByRole('button', { name: '使用此模板' }));
+    fireEvent.click(within(jadeCard).getByRole('button', { name: '使用' }));
     await waitFor(() => assert.equal(store.readState().activeTemplateId, 'jade-minimal'), { timeout: 20000 });
     console.log('TEST: template switched');
     await waitFor(() => {
@@ -228,7 +229,7 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     assert.equal(store.saveResume(remote, store.readState().rev).ok, true);
     await screen.findByText(/内容已在别处更新/, {}, { timeout: 15000 });
     console.log('TEST: source conflict banner shown');
-    fireEvent.click(screen.getByRole('button', { name: '载入最新版本' }));
+    fireEvent.click(screen.getByRole('button', { name: '载入最新' }));
     await waitFor(() => {
       const el = document.querySelector('textarea[aria-label="LaTeX 源码编辑器"]');
       assert.ok(el);
@@ -253,7 +254,7 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     console.log('TEST: forked compile ok');
 
     // Reset back to the template-generated source.
-    fireEvent.click(screen.getByRole('button', { name: '恢复模板生成源码' }));
+    fireEvent.click(screen.getByRole('button', { name: '恢复模板' }));
     await waitFor(() => assert.equal(store.readState().sourceMode, 'template'), { timeout: 20000 });
     console.log('TEST: source reset');
     await waitFor(() => {
@@ -280,36 +281,26 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     }, { timeout: 90000 });
     console.log('TEST: all stages completed');
 
-    // AI assistant tab: a recipe opens the DSH conversation composer with a
-    // prefilled prompt that names the resume tools.
+    // AI assistant tab: only one dialog box remains.
     fireEvent.click(screen.getByRole('tab', { name: 'AI 助手' }));
-    await screen.findByRole('heading', { name: 'AI 助手' });
-    assert.ok(screen.getByRole('tab', { name: 'AI 助手' }));
-    fireEvent.click(screen.getByRole('button', { name: /从零帮我写一份简历/ }));
+    const chatInput = document.querySelector('textarea.rl-chatinput');
+    assert.ok(chatInput, 'AI dialog box missing');
+    assert.equal(document.querySelectorAll('textarea').length, 1, 'AI tab should contain only the dialog textarea');
+    assert.equal(document.querySelector('.rl-profile'), null);
+    assert.equal(document.querySelector('.rl-recipe'), null);
+    assert.equal(screen.queryByText('我的素材'), null);
+    assert.equal(screen.queryByText('它是怎么工作的'), null);
+    assert.equal(chatInput.getAttribute('placeholder'), null);
+    assert.equal(screen.getByRole('button', { name: '发送' }).disabled, true);
+    fireEvent.change(chatInput, { target: { value: '把实习第一条改短一点' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
     await waitFor(() => assert.equal(sessionCalls.length, 1));
     assert.equal(sessionCalls[0].workspaceId, undefined);
     assert.equal(sessionCalls[0].options.whenDraftExists, 'append');
+    assert.ok(sessionCalls[0].options.prompt.includes('把实习第一条改短一点'));
     assert.ok(sessionCalls[0].options.prompt.includes('resume_latex_get'));
-    assert.ok(sessionCalls[0].options.prompt.includes('一次只问我一个最关键的问题'));
-    console.log('TEST: AI recipe opens a prefilled DSH session');
-
-    // "我的素材" is saved to profile.md and comes back in the overview for the
-    // agent's resume_latex_get profile field.
-    const profileEl = document.querySelector('textarea.rl-profile');
-    assert.ok(profileEl, 'profile textarea missing');
-    fireEvent.change(profileEl, { target: { value: '- 求职方向：产品经理\n- 项目：真实项目A' } });
-    await waitFor(() => assert.ok(store.readProfile().includes('真实项目A')), { timeout: 15000 });
-    assert.ok(store.overview().profile.includes('真实项目A'));
-    console.log('TEST: profile memory saved');
-
-    const custom = document.querySelector('textarea.rl-ask-input');
-    assert.ok(custom, 'custom prompt textarea missing');
-    fireEvent.change(custom, { target: { value: '把实习第一条改短一点' } });
-    fireEvent.click(screen.getByRole('button', { name: '发给 DSH' }));
-    await waitFor(() => assert.equal(sessionCalls.length, 2));
-    assert.ok(sessionCalls[1].options.prompt.includes('把实习第一条改短一点'));
-    assert.ok(sessionCalls[1].options.prompt.includes('resume_latex_get'));
-    console.log('TEST: custom request prefilled into DSH');
+    assert.ok(sessionCalls[0].options.prompt.includes('resume_latex_set'));
+    console.log('TEST: minimal AI dialog prefills DSH session');
   } finally {
     cleanup();
     server.close();

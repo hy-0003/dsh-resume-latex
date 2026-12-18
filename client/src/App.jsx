@@ -295,7 +295,7 @@ export function ResumeApp({ aiBridge }) {
         setCompileError('');
         sourceDirtyRef.current = false;
         setSourceDirty(false);
-        showNotice('已保存为独立 LaTeX 源码版本，正在编译…');
+        showNotice('源码已保存');
       } else if (res.conflict) {
         blockedRef.current = true;
         setConflict(res.overview);
@@ -324,7 +324,7 @@ export function ResumeApp({ aiBridge }) {
       if (res.ok) {
         acceptOverview(res.overview);
         await loadSource();
-        showNotice('已恢复为模板生成的源码，正在编译…');
+      showNotice('已恢复模板源码');
       } else {
         setError(res.error || '恢复模板源码失败。');
       }
@@ -350,9 +350,8 @@ export function ResumeApp({ aiBridge }) {
       const res = await apiSend('POST', '/template', { templateId: id, expectedRev: revRef.current });
       if (res.ok) {
         acceptOverview(res.overview);
-        const name = res.overview.templates.find((t) => t.id === id)?.name || id;
         navigate('edit');
-        showNotice(`已切换到「${name}」，正在重新编译…`);
+        showNotice('已切换模板');
       } else if (res.conflict) {
         blockedRef.current = true;
         setConflict(res.overview);
@@ -379,7 +378,7 @@ export function ResumeApp({ aiBridge }) {
       if (res.ok) {
         acceptOverview(res.overview);
         navigate('edit');
-        showNotice(kind === 'blank' ? '已清空为空白简历。' : '已载入示例内容。');
+        showNotice(kind === 'blank' ? '已清空' : '已载入示例');
       } else {
         setError(res.error || '重置简历失败。');
       }
@@ -395,7 +394,7 @@ export function ResumeApp({ aiBridge }) {
     savingRef.current = false;
     blockedRef.current = false;
     acceptOverview(conflict);
-    showNotice('已载入最新版本。');
+    showNotice('已载入最新');
     if (viewRef.current === 'source') void loadSource();
   }
 
@@ -434,11 +433,6 @@ export function ResumeApp({ aiBridge }) {
       setError(`打开 DSH 对话失败：${errorText(e)}`);
       return false;
     }
-  }
-
-  function applyProfileOverview(o) {
-    overviewRef.current = o;
-    setOverview(o);
   }
 
   // Initial load.
@@ -586,14 +580,14 @@ export function ResumeApp({ aiBridge }) {
   let compileLabel = '';
   if (compileBlocked) compileLabel = '编译请求失败';
   else if (compiling) compileLabel = '编译中…';
-  else if (needsCompile) compileLabel = (saving === 'dirty' || saving === 'saving') ? '输入中 · 暂停预览编译' : '稍后更新预览';
+  else if (needsCompile) compileLabel = (saving === 'dirty' || saving === 'saving') ? '输入中' : '等待编译';
   else if (!lc) compileLabel = '未编译';
-  else if (lc.ok) compileLabel = `PDF 已更新 · ${lc.pages == null ? '–' : lc.pages} 页`;
+  else if (lc.ok) compileLabel = `已编译 · ${lc.pages == null ? '–' : lc.pages} 页`;
   else compileLabel = '编译失败';
 
   let saveLabel = '已保存';
   if (saving === 'saving') saveLabel = '保存中…';
-  else if (saving === 'dirty') saveLabel = '有未保存的修改';
+  else if (saving === 'dirty') saveLabel = '未保存';
   else if (saving === 'error') saveLabel = '保存失败';
 
   return (
@@ -604,7 +598,7 @@ export function ResumeApp({ aiBridge }) {
         <div className="rl-brand">
           <span className="rl-brand-mark"><ResumeMark size={22} /></span>
           <div className="rl-brand-text">
-            <div className="rl-title">墨简<span className="rl-title-tail">LaTeX 简历工作台</span></div>
+            <div className="rl-title">墨简<span className="rl-title-tail">LaTeX 简历</span></div>
             <div className="rl-subtitle">
               {activeTemplate ? activeTemplate.name : overview.activeTemplateId}
               {overview.sourceMode === 'forked' ? ' · 独立源码' : ''}
@@ -686,15 +680,15 @@ export function ResumeApp({ aiBridge }) {
 
       {overview.engine && overview.engine.available === false ? (
         <div className="rl-banner rl-banner-warn">
-          <span>没有找到本机 XeLaTeX，暂时无法编译 PDF。请安装 TeX Live / MiKTeX / TinyTeX，或设置环境变量 DSH_RESUME_XELATEX。</span>
-          <button type="button" className="rl-btn" onClick={() => { void manualCompile(); }}>重新检测并编译</button>
+          <span>未找到 XeLaTeX</span>
+          <button type="button" className="rl-btn" onClick={() => { void manualCompile(); }}>重试</button>
         </div>
       ) : null}
 
       {compileBlocked ? (
         <div className="rl-banner rl-banner-error" role="alert">
-          <span>编译请求失败：{compileError}</span>
-          <button type="button" className="rl-btn" onClick={() => { void manualCompile(); }}>重试编译</button>
+          <span>编译失败：{compileError}</span>
+          <button type="button" className="rl-btn" onClick={() => { void manualCompile(); }}>重试</button>
         </div>
       ) : null}
 
@@ -708,10 +702,9 @@ export function ResumeApp({ aiBridge }) {
       {conflict ? (
         <div className="rl-banner rl-banner-warn" role="alert">
           <span>
-            内容已在别处更新（例如你在 DSH 对话里让模型改了简历）。你在这里还有未保存的修改。
-            请先复制需要保留的文字，再载入最新版本。
+            内容已在别处更新。载入最新版本会丢弃这里未保存的修改。
           </span>
-          <button type="button" className="rl-btn" onClick={loadLatest}>载入最新版本</button>
+          <button type="button" className="rl-btn" onClick={loadLatest}>载入最新</button>
         </div>
       ) : null}
 
@@ -744,12 +737,7 @@ export function ResumeApp({ aiBridge }) {
         ) : null}
 
         {view === 'ai' ? (
-          <AssistantView
-            overview={overview}
-            onAsk={askDSH}
-            onProfileSaved={applyProfileOverview}
-            onGoEdit={() => navigate('edit')}
-          />
+          <AssistantView onAsk={askDSH} />
         ) : null}
 
         {view === 'source' ? (
