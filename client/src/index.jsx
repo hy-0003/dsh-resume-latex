@@ -37,6 +37,6 @@ export function apply(ctx) {
     name: 'sidebar.panellist',
     id: PANEL_ID,
     order: 2,
-    label: () => '简历',
+    label: () => '墨简',
   }, SidebarIcon));
 }

@@ -95,7 +95,7 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     assert.ok(registrations['main:dsh-resume-latex']?.component);
     const sidebar = registrations['sidebar.panellist:dsh-resume-latex'];
     assert.ok(sidebar);
-    assert.equal(sidebar.options.label(), '简历');
+    assert.equal(sidebar.options.label(), '墨简');
 
     const React = require('react');
     const { render, screen, fireEvent, waitFor, within, cleanup: unmount } = await import('@testing-library/react');
@@ -142,6 +142,9 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     const nameInput = screen.getByLabelText('姓名');
     fireEvent.change(nameInput, { target: { value: '张小明' } });
     await waitFor(() => assert.equal(store.readResume().basics.name, '张小明'), { timeout: 15000 });
+    // Saving happens quickly; the preview compile is lazy and must not have
+    // started in the quiet window right after the save.
+    assert.notEqual(store.readState().lastCompile.atRev, store.readState().rev, 'compile started immediately after save instead of waiting for quiet');
     console.log('TEST: name saved');
     await waitFor(() => {
       const state = store.readState();

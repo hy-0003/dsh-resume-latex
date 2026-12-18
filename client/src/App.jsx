@@ -6,6 +6,9 @@ import { SourceView } from './SourceView.jsx';
 import { ResumeMark } from './icons.jsx';
 import css from './styles.css';
 
+/** After the last form edit, wait this long before asking XeLaTeX for a new PDF. */
+const QUIET_COMPILE_MS = 1800;
+
 function overviewNeedsCompile(o) {
   if (!o) return false;
   const lc = o.lastCompile;
@@ -35,7 +38,7 @@ export function ResumeApp() {
   const blockedRef = useRef(false);
   const saveTimerRef = useRef(null);
   const compileBusyRef = useRef(false);
-  const compileAgainRef = useRef(false);
+  const lastEditAtRef = useRef(0);
   const viewRef = useRef('edit');
   const sourceRef = useRef('');
   const sourceDirtyRef = useRef(false);
@@ -126,6 +129,7 @@ export function ResumeApp() {
     draftRef.current = next;
     setDraft(next);
     dirtyRef.current = true;
+    lastEditAtRef.current = Date.now();
     setSaving('dirty');
     clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => { void flushSave(); }, 650);
@@ -140,10 +144,7 @@ export function ResumeApp() {
   }
 
   async function runCompile() {
-    if (compileBusyRef.current) {
-      compileAgainRef.current = true;
-      return;
-    }
+    if (compileBusyRef.current) return;
     compileBusyRef.current = true;
     setCompileError('');
     setCompiling(true);
@@ -179,11 +180,18 @@ export function ResumeApp() {
     } finally {
       compileBusyRef.current = false;
       setCompiling(false);
-      if (compileAgainRef.current) {
-        compileAgainRef.current = false;
-        setTimeout(() => { void runCompile(); }, 50);
-      }
     }
+  }
+
+  async function manualCompile() {
+    setCompileError('');
+    setError('');
+    const ready = await ensureSaved();
+    if (!ready) {
+      setError('请先处理未保存的修改或版本冲突，再编译。');
+      return;
+    }
+    void runCompile();
   }
 
   async function loadSource() {
@@ -491,11 +499,19 @@ export function ResumeApp() {
   }, []);
 
   // Keep the PDF in step with the data. Every revision bump (form save, template
-  // switch, tool write) leaves lastCompile.atRev behind, which schedules one compile.
+  // switch, tool write) leaves lastCompile.atRev behind. The preview compile is
+  // deliberately lazy: after the last form edit wait QUIET_COMPILE_MS before
+  // starting XeLaTeX, and skip the timer entirely while the user is still typing.
+  // Saving still happens every ~0.65s so nothing is lost; only compilation waits.
   useEffect(() => {
     if (!overview) return undefined;
     if (!overviewNeedsCompile(overview)) return undefined;
-    const timer = setTimeout(() => { void runCompile(); }, 300);
+    const sinceEdit = Date.now() - lastEditAtRef.current;
+    const delay = Math.max(300, QUIET_COMPILE_MS - sinceEdit);
+    const timer = setTimeout(() => {
+      if (dirtyRef.current || savingRef.current || compileBusyRef.current || blockedRef.current) return;
+      void runCompile();
+    }, delay);
     return () => clearTimeout(timer);
   }, [overview?.rev, overview?.lastCompile?.atRev, overview?.sourceMode]);
 
@@ -522,7 +538,7 @@ export function ResumeApp() {
       <div className="rl-root">
         <style>{css}</style>
         <div className="rl-loading">
-          <h1>无法打开简历工作台</h1>
+          <h1>无法打开墨简</h1>
           <p>{loadError}</p>
         </div>
       </div>
@@ -533,7 +549,7 @@ export function ResumeApp() {
     return (
       <div className="rl-root">
         <style>{css}</style>
-        <div className="rl-loading">正在加载简历工作台…</div>
+        <div className="rl-loading">正在加载墨简…</div>
       </div>
     );
   }
@@ -542,13 +558,15 @@ export function ResumeApp() {
   const lc = overview.lastCompile;
   const needsCompile = overviewNeedsCompile(overview);
   const compileBlocked = Boolean(compileError) && needsCompile;
-  const busyForPreview = needsCompile && !compileBlocked;
+  const hasGoodPdf = !!lc && lc.ok === true;
+  const previewNeedsCompile = !hasGoodPdf && needsCompile && !compileBlocked;
   const pdfSrc = lc && lc.ok ? apiPath(`/pdf?v=${encodeURIComponent(String(lc.pdfRev ?? ''))}`) : null;
   const pdfDownload = lc && lc.ok ? apiPath(`/pdf?download=1&v=${encodeURIComponent(String(lc.pdfRev ?? ''))}`) : null;
 
   let compileLabel = '';
   if (compileBlocked) compileLabel = '编译请求失败';
-  else if (compiling || needsCompile) compileLabel = '编译中…';
+  else if (compiling) compileLabel = '编译中…';
+  else if (needsCompile) compileLabel = (saving === 'dirty' || saving === 'saving') ? '输入中 · 暂停预览编译' : '稍后更新预览';
   else if (!lc) compileLabel = '未编译';
   else if (lc.ok) compileLabel = `PDF 已更新 · ${lc.pages == null ? '–' : lc.pages} 页`;
   else compileLabel = '编译失败';
@@ -566,7 +584,7 @@ export function ResumeApp() {
         <div className="rl-brand">
           <span className="rl-brand-mark"><ResumeMark size={22} /></span>
           <div className="rl-brand-text">
-            <div className="rl-title">LaTeX 简历工作台</div>
+            <div className="rl-title">墨简<span className="rl-title-tail">LaTeX 简历工作台</span></div>
             <div className="rl-subtitle">
               {activeTemplate ? activeTemplate.name : overview.activeTemplateId}
               {overview.sourceMode === 'forked' ? ' · 独立源码' : ''}
@@ -618,7 +636,7 @@ export function ResumeApp() {
             className="rl-btn"
             disabled={compiling}
             title="用当前内容重新编译 PDF（安装好 XeLaTeX 后也点这里）"
-            onClick={() => { setCompileError(''); setError(''); void runCompile(); }}
+            onClick={() => { void manualCompile(); }}
           >
             重新编译
           </button>
@@ -627,7 +645,7 @@ export function ResumeApp() {
               className="rl-btn rl-btn-primary"
               href={pdfDownload}
               download
-              title={needsCompile ? '正在编译：导出的是上一版 PDF' : '导出当前 PDF'}
+              title={needsCompile ? '预览稍后更新：导出的是上一版 PDF' : '导出当前 PDF'}
             >
               导出 PDF
             </a>
@@ -640,14 +658,14 @@ export function ResumeApp() {
       {overview.engine && overview.engine.available === false ? (
         <div className="rl-banner rl-banner-warn">
           <span>没有找到本机 XeLaTeX，暂时无法编译 PDF。请安装 TeX Live / MiKTeX / TinyTeX，或设置环境变量 DSH_RESUME_XELATEX。</span>
-          <button type="button" className="rl-btn" onClick={() => { setCompileError(''); void runCompile(); }}>重新检测并编译</button>
+          <button type="button" className="rl-btn" onClick={() => { void manualCompile(); }}>重新检测并编译</button>
         </div>
       ) : null}
 
       {compileBlocked ? (
         <div className="rl-banner rl-banner-error" role="alert">
           <span>编译请求失败：{compileError}</span>
-          <button type="button" className="rl-btn" onClick={() => { setCompileError(''); setError(''); void runCompile(); }}>重试编译</button>
+          <button type="button" className="rl-btn" onClick={() => { void manualCompile(); }}>重试编译</button>
         </div>
       ) : null}
 
@@ -678,7 +696,7 @@ export function ResumeApp() {
             changeDraft={changeDraft}
             pdfSrc={pdfSrc}
             compiling={compiling}
-            needsCompile={busyForPreview}
+            needsCompile={previewNeedsCompile}
             onGoSource={() => navigate('source')}
             onResetSource={resetSource}
             onLoadSample={() => resetResume('sample')}
@@ -703,7 +721,7 @@ export function ResumeApp() {
             sourceDirty={sourceDirty}
             sourceLoading={sourceLoading}
             compiling={compiling}
-            needsCompile={busyForPreview}
+            needsCompile={previewNeedsCompile}
             pdfSrc={pdfSrc}
             onChangeSource={changeSource}
             onSave={saveSource}
