@@ -319,7 +319,7 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     assert.equal(llmCalls.length, 1);
     assert.equal(llmCalls[0].provider, 'fake-provider');
     assert.equal(llmCalls[0].model, 'fake-model');
-    assert.ok(llmCalls[0].system.includes('只输出一个 JSON 对象'));
+    assert.ok(llmCalls[0].system.includes('最终回答都必须是且仅是一个 JSON 对象'));
 
     // A half-written prompt survives switching to another 简墨 view and back.
     fireEvent.change(chatInput, { target: { value: '写了一半的提示词' } });

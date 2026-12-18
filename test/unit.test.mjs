@@ -9,7 +9,7 @@ import { latexEscape, latexInline, latexBlock, webLink, renderResumeTex } from '
 import { ResumeStore } from '../lib/store.js';
 import { listTemplates, renderTemplate, templatePreviewPath, SAMPLE_RESUME_PATH } from '../lib/templates.js';
 import { apiPath } from '../client/src/api.js';
-import { parseModelReply } from '../lib/chat.js';
+import { parseModelReply, tryParseModelReply, chatWithModel } from '../lib/chat.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sample = JSON.parse(fs.readFileSync(SAMPLE_RESUME_PATH, 'utf8'));
@@ -199,10 +199,68 @@ test('host plugin registers resume tools, profile memory and no global system pr
   }
 });
 
-test('in-panel chat parses fenced JSON replies and rejects unreadable ones', () => {
+test('in-panel chat parser tolerates fenced/embedded JSON and leaves prose unparsed', () => {
   const parsed = parseModelReply('```json\n{"reply":"改好了。","resume":null}\n```');
   assert.equal(parsed.reply, '改好了。');
   assert.equal(parsed.resume, null);
-  assert.throws(() => parseModelReply('这不是 JSON'), /JSON/);
-  assert.throws(() => parseModelReply(''), /没有返回内容/);
+  const embedded = tryParseModelReply('好的，我改一下：\n{"reply":"已改。","resume":null}\n有问题再告诉我。');
+  assert.equal(embedded.reply, '已改。');
+  assert.equal(tryParseModelReply('{"reply":"改好了","resume":null,}').reply, '改好了');
+  assert.equal(tryParseModelReply('这不是 JSON'), null);
+  assert.equal(tryParseModelReply(''), null);
+  assert.throws(() => parseModelReply('这不是 JSON'), /格式不可用/);
+});
+
+test('chat never exposes a JSON-format error: it repairs silently or falls back to prose', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-resume-latex-chat-fallback-'));
+  try {
+    const store = new ResumeStore({ dataDir: dir });
+    const seen = [];
+    const makeCtx = (responses) => {
+      let index = 0;
+      return {
+        get(name) {
+          if (name === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'fake', model: 'fake' }) };
+          if (name === 'llm') {
+            return {
+              stream(options) {
+                seen.push(options.messages[0].content[0].text);
+                const text = responses[Math.min(index, responses.length - 1)];
+                index += 1;
+                return (async function* generate() {
+                  yield { type: 'text-delta', text };
+                  yield { type: 'finish', reason: { kind: 'completed' } };
+                })();
+              },
+            };
+          }
+          return undefined;
+        },
+      };
+    };
+
+    const repaired = await chatWithModel(
+      makeCtx(['好的，直接说你想改什么。', '{"reply":"好的，直接说你想改什么。","resume":null}']),
+      store,
+      { message: '你好' },
+    );
+    assert.equal(repaired.ok, true);
+    assert.equal(repaired.reply, '好的，直接说你想改什么。');
+    assert.equal(repaired.changed, false);
+    assert.equal(seen.length, 2);
+    assert.ok(seen[1].includes('格式修复'));
+    assert.equal(store.readResume().basics.name, '林知远');
+
+    seen.length = 0;
+    const prose = await chatWithModel(
+      makeCtx(['这是一段普通的自然语言回复。', '还是普通的自然语言。']),
+      store,
+      { message: '你好' },
+    );
+    assert.equal(prose.ok, true);
+    assert.equal(prose.reply, '这是一段普通的自然语言回复。');
+    assert.equal(prose.changed, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

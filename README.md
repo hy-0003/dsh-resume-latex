@@ -92,7 +92,7 @@ dsh plugin --profile desktop add "C:\完整路径\dsh-resume-latex"
 | `resume_latex_reset_source` | 放弃独立源码，恢复模板生成并编译（`expectedRev` 必填） |
 | `resume_latex_set_profile` | 写入/追加「我的素材」（`mode: append` 或 `replace`），供以后写简历时参考 |
 
-工具返回 JSON 文本；编译失败会返回 `error`、`errorLines` 和日志尾部，便于 Agent 自己修。「DSH 执笔」不通过工具调用：它直接把当前简历 JSON 交给 DSH 当前默认模型，要求只返回一个 JSON 对象（`reply` + 可选的完整 `resume`），简墨再校验、写回并编译。Host 插件不再注册全局 system prompt，也不会给普通 DSH 会话预填任何内容。
+工具返回 JSON 文本；编译失败会返回 `error`、`errorLines` 和日志尾部，便于 Agent 自己修。「DSH 执笔」不通过工具调用：它直接把当前简历 JSON 交给 DSH 当前默认模型，要求只返回一个 JSON 对象（`reply` + 可选的完整 `resume`），简墨再校验、写回并编译。模型偶尔不按 JSON 输出时，简墨会先静默地再做一次「格式修复」；如果仍解析不了，就把模型的自然语言回复正常显示、暂不改简历，**不会把 JSON 解析报错抛给用户**。Host 插件不再注册全局 system prompt，也不会给普通 DSH 会话预填任何内容。
 
 ## 数据都在哪
 
