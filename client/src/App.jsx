@@ -4,6 +4,7 @@ import { EditView } from './Editor.jsx';
 import { Gallery } from './Gallery.jsx';
 import { SourceView } from './SourceView.jsx';
 import { AssistantView } from './AssistantView.jsx';
+import { isChatSending } from './chatSession.js';
 import { ResumeMark } from './icons.jsx';
 import css from './styles.css';
 
@@ -469,7 +470,7 @@ export function ResumeApp() {
     let stopped = false;
     const tick = async () => {
       if (document.visibilityState === 'hidden') return;
-      if (chatBusyRef.current) return;
+      if (chatBusyRef.current || isChatSending()) return;
       try {
         const res = await apiGet('/overview');
         if (stopped || !res.ok) return;
@@ -531,7 +532,7 @@ export function ResumeApp() {
     const sinceEdit = Date.now() - lastEditAtRef.current;
     const delay = Math.max(300, QUIET_COMPILE_MS - sinceEdit);
     const timer = setTimeout(() => {
-      if (dirtyRef.current || savingRef.current || compileBusyRef.current || blockedRef.current || chatBusyRef.current) return;
+      if (dirtyRef.current || savingRef.current || compileBusyRef.current || blockedRef.current || chatBusyRef.current || isChatSending()) return;
       void runCompile();
     }, delay);
     return () => clearTimeout(timer);

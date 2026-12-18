@@ -852,82 +852,137 @@ function SourceView({
 
 // client/src/AssistantView.jsx
 var import_react5 = __toESM(require("react"), 1);
-var import_jsx_runtime5 = require("react/jsx-runtime");
-var STORAGE_KEY = "jianmo.chat.v1";
+
+// client/src/chatSession.js
+var MESSAGES_KEY = "jianmo.chat.v1";
+var DRAFT_KEY = "jianmo.chat.draft.v1";
 var MAX_STORED_MESSAGES = 50;
-function loadMessages() {
+var MAX_HISTORY_MESSAGES = 16;
+function readMessages() {
   try {
-    const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    const value = JSON.parse(localStorage.getItem(MESSAGES_KEY) || "[]");
     if (!Array.isArray(value)) return [];
     return value.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").slice(-MAX_STORED_MESSAGES);
   } catch {
     return [];
   }
 }
-function AssistantView({ onSend }) {
-  const [messages, setMessages] = (0, import_react5.useState)(loadMessages);
-  const [text, setText] = (0, import_react5.useState)("");
-  const [sending, setSending] = (0, import_react5.useState)(false);
-  const [error, setError] = (0, import_react5.useState)("");
-  const busyRef = (0, import_react5.useRef)(false);
-  const bottomRef = (0, import_react5.useRef)(null);
-  (0, import_react5.useEffect)(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-MAX_STORED_MESSAGES)));
-    } catch {
+function readDraft() {
+  try {
+    return localStorage.getItem(DRAFT_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+function storeMessages() {
+  try {
+    localStorage.setItem(MESSAGES_KEY, JSON.stringify(state.messages.slice(-MAX_STORED_MESSAGES)));
+  } catch {
+  }
+}
+function storeDraft() {
+  try {
+    localStorage.setItem(DRAFT_KEY, state.draft);
+  } catch {
+  }
+}
+var state = {
+  messages: readMessages(),
+  draft: readDraft(),
+  sending: false,
+  error: ""
+};
+var listeners = /* @__PURE__ */ new Set();
+function getChatState() {
+  return {
+    messages: state.messages,
+    draft: state.draft,
+    sending: state.sending,
+    error: state.error
+  };
+}
+function subscribeChat(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+function isChatSending() {
+  return state.sending;
+}
+function emit() {
+  for (const listener of listeners) listener();
+}
+function setChatDraft(text) {
+  if (state.draft === text) return;
+  state.draft = text;
+  storeDraft();
+  emit();
+}
+function clearChat() {
+  if (state.sending) return;
+  state.messages = [];
+  state.error = "";
+  storeMessages();
+  emit();
+}
+async function sendChatTurn(onSend) {
+  const request = state.draft.trim();
+  if (!request || state.sending) return;
+  const history = state.messages.filter((m) => m.role === "user" || m.role === "assistant").slice(-MAX_HISTORY_MESSAGES).map((m) => ({ role: m.role, content: m.content }));
+  state.messages = [...state.messages, { role: "user", content: request }];
+  state.draft = "";
+  state.error = "";
+  state.sending = true;
+  storeMessages();
+  storeDraft();
+  emit();
+  let res;
+  try {
+    res = await onSend(request, history);
+  } catch (e) {
+    res = { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+  if (res && res.ok) {
+    let content = typeof res.reply === "string" ? res.reply.trim() : "";
+    if (!content) content = "好了。";
+    if (res.changed && res.compileOk === false) {
+      content += `
+
+（已更新简历，但 PDF 编译失败：${res.compileError || "请查看 LaTeX 源码页的日志"}）`;
     }
-  }, [messages]);
+    state.messages = [...state.messages, { role: "assistant", content, changed: res.changed === true }];
+    state.error = "";
+  } else {
+    state.error = res && res.error || "AI 请求失败。";
+    const last = state.messages[state.messages.length - 1];
+    if (last && last.role === "user" && last.content === request) {
+      state.messages = state.messages.slice(0, -1);
+    }
+    if (!state.draft) state.draft = request;
+  }
+  state.sending = false;
+  storeMessages();
+  storeDraft();
+  emit();
+}
+
+// client/src/AssistantView.jsx
+var import_jsx_runtime5 = require("react/jsx-runtime");
+function AssistantView({ onSend }) {
+  const [chat, setChat] = (0, import_react5.useState)(getChatState);
+  const bottomRef = (0, import_react5.useRef)(null);
+  (0, import_react5.useEffect)(() => subscribeChat(() => setChat(getChatState())), []);
   (0, import_react5.useEffect)(() => {
     const el = bottomRef.current;
     if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
-  }, [messages.length, sending]);
-  async function send() {
-    const request = text.trim();
-    if (!request || busyRef.current) return;
-    const history = messages.filter((m) => m.role === "user" || m.role === "assistant").slice(-16).map((m) => ({ role: m.role, content: m.content }));
-    const userMessage = { role: "user", content: request };
-    setError("");
-    setText("");
-    setMessages((prev) => [...prev, userMessage]);
-    busyRef.current = true;
-    setSending(true);
-    try {
-      const res = await onSend(request, history);
-      if (res && res.ok) {
-        let content = typeof res.reply === "string" ? res.reply.trim() : "";
-        if (!content) content = "好了。";
-        if (res.changed && res.compileOk === false) {
-          content += `
-
-（已更新简历，但 PDF 编译失败：${res.compileError || "请查看 LaTeX 源码页的日志"}）`;
-        }
-        setMessages((prev) => [...prev, { role: "assistant", content, changed: res.changed === true }]);
-      } else {
-        setError(res && res.error || "AI 请求失败。");
-        setText(request);
-        setMessages((prev) => {
-          const last = prev[prev.length - 1];
-          if (last && last.role === "user" && last.content === request) return prev.slice(0, -1);
-          return prev;
-        });
-      }
-    } catch (e) {
-      setError(errorText(e));
-      setText(request);
-      setMessages((prev) => {
-        const last = prev[prev.length - 1];
-        if (last && last.role === "user" && last.content === request) return prev.slice(0, -1);
-        return prev;
-      });
-    } finally {
-      busyRef.current = false;
-      setSending(false);
-    }
+  }, [chat.messages.length, chat.sending]);
+  const { messages, draft, sending, error } = chat;
+  function send() {
+    void sendChatTurn(onSend);
   }
   return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "rl-assist", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "rl-assist-wrap", children: [
     /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "rl-assist-head", children: [
       /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("h1", { className: "rl-assist-title", children: "让 DSH 执笔" }),
-      messages.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", className: "rl-linkbtn", onClick: () => setMessages([]), children: "清空" }) : null
+      messages.length > 0 && !sending ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", className: "rl-linkbtn", onClick: clearChat, children: "清空" }) : null
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { className: "rl-assist-sub", children: "发送后可在 DSH 对话里继续聊。" }),
     messages.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "rl-chatlog", role: "log", "aria-live": "polite", "aria-label": "与 DSH 的对话", children: [
@@ -944,7 +999,7 @@ function AssistantView({ onSend }) {
         className: "rl-chatbox",
         onSubmit: (e) => {
           e.preventDefault();
-          void send();
+          send();
         },
         children: [
           /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
@@ -953,19 +1008,19 @@ function AssistantView({ onSend }) {
               className: "rl-chatinput",
               "aria-label": "给 DSH 的消息",
               rows: 4,
-              value: text,
-              onChange: (e) => setText(e.target.value),
+              value: draft,
+              onChange: (e) => setChatDraft(e.target.value),
               onKeyDown: (e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
-                  void send();
+                  send();
                 }
               }
             }
           ),
           /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "rl-chatfoot", children: [
             error ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "rl-chaterror", role: "alert", children: error }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: "Enter 发送 · Shift + Enter 换行" }),
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "submit", className: "rl-btn rl-btn-primary", disabled: sending || text.trim() === "", children: "发给 DSH" })
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "submit", className: "rl-btn rl-btn-primary", disabled: sending || draft.trim() === "", children: "发给 DSH" })
           ] })
         ]
       }
@@ -1435,7 +1490,7 @@ function ResumeApp() {
     let stopped = false;
     const tick = async () => {
       if (document.visibilityState === "hidden") return;
-      if (chatBusyRef.current) return;
+      if (chatBusyRef.current || isChatSending()) return;
       try {
         const res = await apiGet("/overview");
         if (stopped || !res.ok) return;
@@ -1486,7 +1541,7 @@ function ResumeApp() {
     const sinceEdit = Date.now() - lastEditAtRef.current;
     const delay = Math.max(300, QUIET_COMPILE_MS - sinceEdit);
     const timer = setTimeout(() => {
-      if (dirtyRef.current || savingRef.current || compileBusyRef.current || blockedRef.current || chatBusyRef.current) return;
+      if (dirtyRef.current || savingRef.current || compileBusyRef.current || blockedRef.current || chatBusyRef.current || isChatSending()) return;
       void runCompile();
     }, delay);
     return () => clearTimeout(timer);

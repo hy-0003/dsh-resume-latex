@@ -321,13 +321,31 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     assert.equal(llmCalls[0].model, 'fake-model');
     assert.ok(llmCalls[0].system.includes('只输出一个 JSON 对象'));
 
+    // A half-written prompt survives switching to another 简墨 view and back.
+    fireEvent.change(chatInput, { target: { value: '写了一半的提示词' } });
+    fireEvent.click(screen.getByRole('tab', { name: '模板库' }));
+    await screen.findByRole('heading', { name: '模板库' });
+    fireEvent.click(screen.getByRole('tab', { name: 'DSH 执笔' }));
+    await screen.findByRole('heading', { name: '让 DSH 执笔' });
+    const chatInput2 = document.querySelector('textarea.rl-chatinput');
+    assert.equal(chatInput2.value, '写了一半的提示词');
+    assert.ok(screen.getByText('要先看你的目标岗位。'));
+
     fakeModelReply = () => {
       const resume = JSON.parse(JSON.stringify(store.readResume()));
       resume.basics.headline = '高级产品经理';
       return { reply: '已按产品经理方向调整求职意向。', resume };
     };
-    fireEvent.change(chatInput, { target: { value: '把求职意向改成高级产品经理' } });
+    fireEvent.change(chatInput2, { target: { value: '把求职意向改成高级产品经理' } });
     fireEvent.click(screen.getByRole('button', { name: '发给 DSH' }));
+
+    // Switch away from the whole 简墨 panel (as if opening another DSH
+    // conversation) while the request is in flight. It must keep running, and
+    // its user message + reply must still be there when the panel comes back.
+    cleanup();
+    render(React.createElement(MainPanel));
+    await screen.findByRole('tab', { name: 'DSH 执笔' }, { timeout: 15000 });
+    fireEvent.click(screen.getByRole('tab', { name: 'DSH 执笔' }));
     await screen.findByText('已按产品经理方向调整求职意向。', {}, { timeout: 90000 });
     assert.equal(store.readResume().basics.headline, '高级产品经理');
     await waitFor(() => {
