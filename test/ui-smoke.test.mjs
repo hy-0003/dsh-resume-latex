@@ -281,8 +281,9 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     }, { timeout: 90000 });
     console.log('TEST: all stages completed');
 
-    // AI assistant tab: only one dialog box remains.
-    fireEvent.click(screen.getByRole('tab', { name: 'AI 助手' }));
+    // DSH 执笔 tab: a small heading + guidance + one dialog box.
+    fireEvent.click(screen.getByRole('tab', { name: 'DSH 执笔' }));
+    await screen.findByRole('heading', { name: '让 DSH 执笔' });
     const chatInput = document.querySelector('textarea.rl-chatinput');
     assert.ok(chatInput, 'AI dialog box missing');
     assert.equal(document.querySelectorAll('textarea').length, 1, 'AI tab should contain only the dialog textarea');
@@ -290,10 +291,10 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     assert.equal(document.querySelector('.rl-recipe'), null);
     assert.equal(screen.queryByText('我的素材'), null);
     assert.equal(screen.queryByText('它是怎么工作的'), null);
-    assert.equal(chatInput.getAttribute('placeholder'), null);
-    assert.equal(screen.getByRole('button', { name: '发送' }).disabled, true);
+    assert.ok(chatInput.getAttribute('placeholder').includes('比如'));
+    assert.equal(screen.getByRole('button', { name: '发给 DSH' }).disabled, true);
     fireEvent.change(chatInput, { target: { value: '把实习第一条改短一点' } });
-    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    fireEvent.click(screen.getByRole('button', { name: '发给 DSH' }));
     await waitFor(() => assert.equal(sessionCalls.length, 1));
     assert.equal(sessionCalls[0].workspaceId, undefined);
     assert.equal(sessionCalls[0].options.whenDraftExists, 'append');

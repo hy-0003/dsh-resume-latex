@@ -9,7 +9,7 @@ function withToolReminder(request) {
   ].join('\n');
 }
 
-/** Minimal AI composer: one dialog box, nothing else. Sending opens a DSH chat with the prompt prefilled. */
+/** DSH composer: a small heading, one line of guidance, and one dialog box. */
 export function AssistantView({ onAsk }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -29,30 +29,35 @@ export function AssistantView({ onAsk }) {
 
   return (
     <div className="rl-assist">
-      <form
-        className="rl-chatbox"
-        onSubmit={(e) => { e.preventDefault(); send(); }}
-      >
-        <textarea
-          className="rl-chatinput"
-          aria-label="给 DSH 的消息"
-          rows={4}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              send();
-            }
-          }}
-        />
-        <div className="rl-chatfoot">
-          {error ? <span className="rl-chaterror" role="alert">{error}</span> : <span />}
-          <button type="submit" className="rl-btn rl-btn-primary" disabled={text.trim() === ''}>
-            发送
-          </button>
-        </div>
-      </form>
+      <div className="rl-assist-wrap">
+        <h1 className="rl-assist-title">让 DSH 执笔</h1>
+        <p className="rl-assist-sub">告诉它你想怎么改。DSH 会直接读取并修改这份简历，发送后可在 DSH 对话里继续聊。</p>
+        <form
+          className="rl-chatbox"
+          onSubmit={(e) => { e.preventDefault(); send(); }}
+        >
+          <textarea
+            className="rl-chatinput"
+            aria-label="给 DSH 的消息"
+            rows={4}
+            value={text}
+            placeholder="比如：把第二段实习改成 STAR 写法，保留所有数字；或者按目标岗位的 JD 帮我调整重点。"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          <div className="rl-chatfoot">
+            {error ? <span className="rl-chaterror" role="alert">{error}</span> : <span>Enter 发送 · Shift + Enter 换行</span>}
+            <button type="submit" className="rl-btn rl-btn-primary" disabled={text.trim() === ''}>
+              发给 DSH
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

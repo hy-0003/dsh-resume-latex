@@ -623,7 +623,7 @@ export function ResumeApp({ aiBridge }) {
             className={view === 'ai' ? 'rl-tab rl-tab-active' : 'rl-tab'}
             onClick={() => navigate('ai')}
           >
-            AI 助手
+            DSH 执笔
           </button>
           <button
             type="button"
