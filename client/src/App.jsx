@@ -1,0 +1,612 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { apiGet, apiSend, apiPath, errorText } from './api.js';
+import { EditView } from './Editor.jsx';
+import { Gallery } from './Gallery.jsx';
+import { SourceView } from './SourceView.jsx';
+import { ResumeMark } from './icons.jsx';
+import css from './styles.css';
+
+function overviewNeedsCompile(o) {
+  if (!o) return false;
+  const lc = o.lastCompile;
+  return !lc || lc.atRev !== o.rev;
+}
+
+export function ResumeApp() {
+  const [overview, setOverview] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [view, setView] = useState('edit');
+  const [loadError, setLoadError] = useState('');
+  const [saving, setSaving] = useState('saved');
+  const [compiling, setCompiling] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [conflict, setConflict] = useState(null);
+  const [source, setSource] = useState('');
+  const [sourceDirty, setSourceDirty] = useState(false);
+  const [sourceLoading, setSourceLoading] = useState(false);
+
+  const overviewRef = useRef(null);
+  const revRef = useRef(0);
+  const draftRef = useRef(null);
+  const dirtyRef = useRef(false);
+  const savingRef = useRef(false);
+  const blockedRef = useRef(false);
+  const saveTimerRef = useRef(null);
+  const compileBusyRef = useRef(false);
+  const compileAgainRef = useRef(false);
+  const viewRef = useRef('edit');
+  const sourceRef = useRef('');
+  const sourceDirtyRef = useRef(false);
+  const noticeTimerRef = useRef(null);
+
+  function showNotice(text) {
+    setNotice(text);
+    clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setNotice(''), 4000);
+  }
+
+  function acceptOverview(o) {
+    overviewRef.current = o;
+    revRef.current = o.rev;
+    draftRef.current = o.resume;
+    dirtyRef.current = false;
+    blockedRef.current = false;
+    setOverview(o);
+    setDraft(o.resume);
+    setSaving('saved');
+    setConflict(null);
+  }
+
+  async function flushSave() {
+    if (savingRef.current || blockedRef.current) return;
+    if (!dirtyRef.current || !draftRef.current) return;
+    savingRef.current = true;
+    setSaving('saving');
+    const snapshot = draftRef.current;
+    const baseRev = revRef.current;
+    let shouldRetry = false;
+    try {
+      const res = await apiSend('PUT', '/resume', { resume: snapshot, expectedRev: baseRev });
+      if (res.ok) {
+        const o = res.overview;
+        overviewRef.current = o;
+        revRef.current = o.rev;
+        setOverview(o);
+        if (draftRef.current === snapshot) {
+          draftRef.current = o.resume;
+          setDraft(o.resume);
+          dirtyRef.current = false;
+          setSaving('saved');
+        } else {
+          shouldRetry = true;
+          setSaving('dirty');
+        }
+        setConflict(null);
+        setError('');
+      } else if (res.conflict) {
+        blockedRef.current = true;
+        setConflict(res.overview);
+        setSaving('dirty');
+      } else {
+        setError(res.error || '保存失败。');
+        setSaving('error');
+        shouldRetry = true;
+      }
+    } catch (e) {
+      setError(`保存失败：${errorText(e)}`);
+      setSaving('error');
+      shouldRetry = true;
+    } finally {
+      savingRef.current = false;
+      if (shouldRetry && dirtyRef.current && !blockedRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = setTimeout(() => { void flushSave(); }, 1200);
+      }
+    }
+  }
+
+  async function ensureSaved() {
+    for (let i = 0; i < 20; i += 1) {
+      if (blockedRef.current) return false;
+      if (!dirtyRef.current && !savingRef.current) return true;
+      if (dirtyRef.current && !savingRef.current) {
+        clearTimeout(saveTimerRef.current);
+        await flushSave();
+      }
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    return !dirtyRef.current && !blockedRef.current;
+  }
+
+  function commitLocal(next) {
+    draftRef.current = next;
+    setDraft(next);
+    dirtyRef.current = true;
+    setSaving('dirty');
+    clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => { void flushSave(); }, 650);
+  }
+
+  function changeDraft(mutator) {
+    const base = draftRef.current;
+    if (!base) return;
+    const next = JSON.parse(JSON.stringify(base));
+    mutator(next);
+    commitLocal(next);
+  }
+
+  async function runCompile() {
+    if (compileBusyRef.current) {
+      compileAgainRef.current = true;
+      return;
+    }
+    compileBusyRef.current = true;
+    setCompiling(true);
+    try {
+      const res = await apiSend('POST', '/compile', {});
+      if (res && res.overview) {
+        const o = res.overview;
+        overviewRef.current = o;
+        if (o.rev !== revRef.current) {
+          if (!dirtyRef.current && !savingRef.current && !blockedRef.current) acceptOverview(o);
+          else {
+            setOverview(o);
+            setConflict(o);
+          }
+        } else {
+          setOverview(o);
+        }
+      }
+    } catch (e) {
+      setError(`编译请求失败：${errorText(e)}`);
+    } finally {
+      compileBusyRef.current = false;
+      setCompiling(false);
+      if (compileAgainRef.current) {
+        compileAgainRef.current = false;
+        setTimeout(() => { void runCompile(); }, 50);
+      }
+    }
+  }
+
+  async function loadSource() {
+    setSourceLoading(true);
+    try {
+      const res = await apiGet('/tex');
+      if (res.ok) {
+        sourceRef.current = res.tex;
+        setSource(res.tex);
+        sourceDirtyRef.current = false;
+        setSourceDirty(false);
+      } else {
+        setError(res.error || '读取 LaTeX 源码失败。');
+      }
+    } catch (e) {
+      setError(`读取 LaTeX 源码失败：${errorText(e)}`);
+    } finally {
+      setSourceLoading(false);
+    }
+  }
+
+  function navigate(next) {
+    if (next === viewRef.current) {
+      if (next === 'source' && !sourceDirtyRef.current) void loadSource();
+      return;
+    }
+    if (viewRef.current === 'source' && sourceDirtyRef.current && next !== 'source') {
+      if (!window.confirm('LaTeX 源码还有未保存的修改，离开会丢失。确定离开吗？')) return;
+    }
+    viewRef.current = next;
+    setView(next);
+    if (next === 'source') void loadSource();
+  }
+
+  function changeSource(value) {
+    sourceRef.current = value;
+    setSource(value);
+    sourceDirtyRef.current = true;
+    setSourceDirty(true);
+  }
+
+  async function reloadSource() {
+    if (sourceDirtyRef.current && !window.confirm('重新载入会丢弃你尚未保存的源码修改，继续吗？')) return;
+    await loadSource();
+  }
+
+  async function saveSource() {
+    if (savingRef.current) return;
+    if (!sourceRef.current.trim()) {
+      setError('LaTeX 源码不能为空。');
+      return;
+    }
+    savingRef.current = true;
+    setSaving('saving');
+    try {
+      const res = await apiSend('POST', '/tex', { tex: sourceRef.current, expectedRev: revRef.current });
+      if (res.ok) {
+        const o = res.overview;
+        overviewRef.current = o;
+        revRef.current = o.rev;
+        draftRef.current = o.resume;
+        dirtyRef.current = false;
+        blockedRef.current = false;
+        setOverview(o);
+        setDraft(o.resume);
+        setConflict(null);
+        setSaving('saved');
+        sourceDirtyRef.current = false;
+        setSourceDirty(false);
+        showNotice('已保存为独立 LaTeX 源码版本，正在编译…');
+      } else if (res.conflict) {
+        blockedRef.current = true;
+        setConflict(res.overview);
+        setSaving('dirty');
+      } else {
+        setError(res.error || '保存 LaTeX 源码失败。');
+        setSaving('error');
+      }
+    } catch (e) {
+      setError(`保存 LaTeX 源码失败：${errorText(e)}`);
+      setSaving('error');
+    } finally {
+      savingRef.current = false;
+    }
+  }
+
+  async function resetSource() {
+    if (!window.confirm('恢复为模板根据表单生成的源码？当前手改的独立源码会归档到本机，表单内容和 PDF 将按模板重新生成。')) return;
+    const ready = await ensureSaved();
+    if (!ready) {
+      setError('请先处理未保存的修改或版本冲突。');
+      return;
+    }
+    try {
+      const res = await apiSend('POST', '/tex/reset', {});
+      if (res.ok) {
+        acceptOverview(res.overview);
+        await loadSource();
+        showNotice('已恢复为模板生成的源码，正在编译…');
+      } else {
+        setError(res.error || '恢复模板源码失败。');
+      }
+    } catch (e) {
+      setError(`恢复模板源码失败：${errorText(e)}`);
+    }
+  }
+
+  async function useTemplate(id) {
+    const cur = overviewRef.current;
+    if (!cur) return;
+    if (id === cur.activeTemplateId && cur.sourceMode !== 'forked') {
+      navigate('edit');
+      return;
+    }
+    if (cur.sourceMode === 'forked' && !window.confirm('切换模板会归档当前手改的独立 LaTeX 源码，并恢复为模板根据表单生成。继续吗？')) return;
+    const ready = await ensureSaved();
+    if (!ready) {
+      setError('请先处理未保存的修改或版本冲突，再切换模板。');
+      return;
+    }
+    try {
+      const res = await apiSend('POST', '/template', { templateId: id, expectedRev: revRef.current });
+      if (res.ok) {
+        acceptOverview(res.overview);
+        const name = res.overview.templates.find((t) => t.id === id)?.name || id;
+        navigate('edit');
+        showNotice(`已切换到「${name}」，正在重新编译…`);
+      } else if (res.conflict) {
+        blockedRef.current = true;
+        setConflict(res.overview);
+      } else {
+        setError(res.error || '切换模板失败。');
+      }
+    } catch (e) {
+      setError(`切换模板失败：${errorText(e)}`);
+    }
+  }
+
+  async function resetResume(kind) {
+    const msg = kind === 'blank'
+      ? '会清空当前简历内容（手改的源码也会归档），不可撤销。继续吗？'
+      : '会用内置示例内容替换当前简历和手改源码，不可撤销。继续吗？';
+    if (!window.confirm(msg)) return;
+    const ready = await ensureSaved();
+    if (!ready) {
+      setError('请先处理未保存的修改或版本冲突。');
+      return;
+    }
+    try {
+      const res = await apiSend('POST', '/reset', { kind });
+      if (res.ok) {
+        acceptOverview(res.overview);
+        navigate('edit');
+        showNotice(kind === 'blank' ? '已清空为空白简历。' : '已载入示例内容。');
+      } else {
+        setError(res.error || '重置简历失败。');
+      }
+    } catch (e) {
+      setError(`重置简历失败：${errorText(e)}`);
+    }
+  }
+
+  function loadLatest() {
+    if (!conflict) return;
+    clearTimeout(saveTimerRef.current);
+    dirtyRef.current = false;
+    savingRef.current = false;
+    blockedRef.current = false;
+    acceptOverview(conflict);
+    showNotice('已载入最新版本。');
+    if (viewRef.current === 'source') void loadSource();
+  }
+
+  async function downloadTex() {
+    let tex = viewRef.current === 'source' ? sourceRef.current : null;
+    if (tex === null) {
+      try {
+        const res = await apiGet('/tex');
+        if (res.ok) tex = res.tex;
+        else throw new Error(res.error || '读取源码失败');
+      } catch (e) {
+        setError(`导出源码失败：${errorText(e)}`);
+        return;
+      }
+    }
+    const blob = new Blob([tex], { type: 'text/x-tex;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${overviewRef.current?.fileStem || '我的-简历'}.tex`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // Initial load.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiGet('/overview');
+        if (cancelled) return;
+        if (!res.ok) throw new Error(res.error || '加载失败');
+        const o = res.overview;
+        overviewRef.current = o;
+        revRef.current = o.rev;
+        draftRef.current = o.resume;
+        setOverview(o);
+        setDraft(o.resume);
+        setSaving('saved');
+      } catch (e) {
+        if (!cancelled) setLoadError(errorText(e));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Poll for changes made by DSH tools (or another tab) so the panel follows.
+  useEffect(() => {
+    let stopped = false;
+    const tick = async () => {
+      if (document.visibilityState === 'hidden') return;
+      try {
+        const res = await apiGet('/overview');
+        if (stopped || !res.ok) return;
+        const o = res.overview;
+        overviewRef.current = o;
+        if (o.rev !== revRef.current) {
+          if (!dirtyRef.current && !savingRef.current && !blockedRef.current) acceptOverview(o);
+          else {
+            setOverview(o);
+            setConflict(o);
+          }
+        } else {
+          setOverview(o);
+        }
+      } catch {
+        /* transient network error: keep the last good state and try again */
+      }
+    };
+    const timer = setInterval(tick, 1500);
+    const onWake = () => { if (document.visibilityState !== 'hidden') void tick(); };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', onWake);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('focus', onWake);
+    };
+  }, []);
+
+  // Keep the PDF in step with the data. Every revision bump (form save, template
+  // switch, tool write) leaves lastCompile.atRev behind, which schedules one compile.
+  useEffect(() => {
+    if (!overview) return undefined;
+    if (!overviewNeedsCompile(overview)) return undefined;
+    const timer = setTimeout(() => { void runCompile(); }, 300);
+    return () => clearTimeout(timer);
+  }, [overview?.rev, overview?.lastCompile?.atRev, overview?.sourceMode]);
+
+  // Clear pending timers on unmount.
+  useEffect(() => () => {
+    clearTimeout(saveTimerRef.current);
+    clearTimeout(noticeTimerRef.current);
+  }, []);
+
+  if (loadError) {
+    return (
+      <div className="rl-root">
+        <style>{css}</style>
+        <div className="rl-loading">
+          <h1>无法打开简历工作台</h1>
+          <p>{loadError}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!overview || !draft) {
+    return (
+      <div className="rl-root">
+        <style>{css}</style>
+        <div className="rl-loading">正在加载简历工作台…</div>
+      </div>
+    );
+  }
+
+  const activeTemplate = overview.templates.find((t) => t.id === overview.activeTemplateId);
+  const lc = overview.lastCompile;
+  const needsCompile = overviewNeedsCompile(overview);
+  const pdfSrc = lc && lc.ok ? apiPath(`/pdf?v=${encodeURIComponent(String(lc.pdfRev ?? ''))}`) : null;
+  const pdfDownload = lc && lc.ok ? apiPath(`/pdf?download=1&v=${encodeURIComponent(String(lc.pdfRev ?? ''))}`) : null;
+
+  let compileLabel = '';
+  if (compiling || needsCompile) compileLabel = '编译中…';
+  else if (!lc) compileLabel = '未编译';
+  else if (lc.ok) compileLabel = `PDF 已更新 · ${lc.pages == null ? '–' : lc.pages} 页`;
+  else compileLabel = '编译失败';
+
+  let saveLabel = '已保存';
+  if (saving === 'saving') saveLabel = '保存中…';
+  else if (saving === 'dirty') saveLabel = '有未保存的修改';
+  else if (saving === 'error') saveLabel = '保存失败';
+
+  return (
+    <div className="rl-root">
+      <style>{css}</style>
+
+      <header className="rl-topbar">
+        <div className="rl-brand">
+          <span className="rl-brand-mark"><ResumeMark size={22} /></span>
+          <div className="rl-brand-text">
+            <div className="rl-title">LaTeX 简历工作台</div>
+            <div className="rl-subtitle">
+              {activeTemplate ? activeTemplate.name : overview.activeTemplateId}
+              {overview.sourceMode === 'forked' ? ' · 独立源码' : ''}
+            </div>
+          </div>
+        </div>
+
+        <nav className="rl-tabs" role="tablist" aria-label="简历工作台视图">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'edit'}
+            className={view === 'edit' ? 'rl-tab rl-tab-active' : 'rl-tab'}
+            onClick={() => navigate('edit')}
+          >
+            编辑简历
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'gallery'}
+            className={view === 'gallery' ? 'rl-tab rl-tab-active' : 'rl-tab'}
+            onClick={() => navigate('gallery')}
+          >
+            模板库
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'source'}
+            className={view === 'source' ? 'rl-tab rl-tab-active' : 'rl-tab'}
+            onClick={() => navigate('source')}
+          >
+            LaTeX 源码
+          </button>
+        </nav>
+
+        <div className="rl-top-actions">
+          <div className="rl-status" title="简历数据的保存状态">
+            <span className={saving === 'error' ? 'rl-dot rl-dot-error' : 'rl-dot'} />
+            {saveLabel}
+          </div>
+          <div className="rl-status" title="XeLaTeX 的编译状态">
+            <span className={lc && lc.ok === false && !needsCompile ? 'rl-dot rl-dot-error' : (compiling || needsCompile ? 'rl-dot rl-dot-busy' : 'rl-dot rl-dot-ok')} />
+            {compileLabel}
+          </div>
+          {pdfDownload ? (
+            <a className="rl-btn rl-btn-primary" href={pdfDownload} download>
+              导出 PDF
+            </a>
+          ) : (
+            <button type="button" className="rl-btn rl-btn-primary" disabled>导出 PDF</button>
+          )}
+        </div>
+      </header>
+
+      {overview.engine && overview.engine.available === false ? (
+        <div className="rl-banner rl-banner-warn">
+          <span>没有找到本机 XeLaTeX，暂时无法编译 PDF。请安装 TeX Live / MiKTeX / TinyTeX，或设置环境变量 DSH_RESUME_XELATEX。</span>
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="rl-banner rl-banner-error" role="alert">
+          <span>{error}</span>
+          <button type="button" className="rl-banner-close" onClick={() => setError('')}>关闭</button>
+        </div>
+      ) : null}
+
+      {conflict ? (
+        <div className="rl-banner rl-banner-warn" role="alert">
+          <span>
+            内容已在别处更新（例如你在 DSH 对话里让模型改了简历）。你在这里还有未保存的修改。
+            请先复制需要保留的文字，再载入最新版本。
+          </span>
+          <button type="button" className="rl-btn" onClick={loadLatest}>载入最新版本</button>
+        </div>
+      ) : null}
+
+      {notice ? <div className="rl-toast" role="status">{notice}</div> : null}
+
+      <main className="rl-main">
+        {view === 'edit' ? (
+          <EditView
+            draft={draft}
+            overview={overview}
+            changeDraft={changeDraft}
+            pdfSrc={pdfSrc}
+            compiling={compiling}
+            needsCompile={needsCompile}
+            onGoSource={() => navigate('source')}
+            onResetSource={resetSource}
+            onLoadSample={() => resetResume('sample')}
+            onClear={() => resetResume('blank')}
+          />
+        ) : null}
+
+        {view === 'gallery' ? (
+          <Gallery
+            templates={overview.templates}
+            activeTemplateId={overview.activeTemplateId}
+            forked={overview.sourceMode === 'forked'}
+            onUse={useTemplate}
+            onBack={() => navigate('edit')}
+          />
+        ) : null}
+
+        {view === 'source' ? (
+          <SourceView
+            overview={overview}
+            source={source}
+            sourceDirty={sourceDirty}
+            sourceLoading={sourceLoading}
+            compiling={compiling}
+            needsCompile={needsCompile}
+            pdfSrc={pdfSrc}
+            onChangeSource={changeSource}
+            onSave={saveSource}
+            onReload={reloadSource}
+            onReset={resetSource}
+            onDownload={downloadTex}
+          />
+        ) : null}
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "basics": {
+    "name": "林知远",
+    "headline": "前端开发工程师",
+    "email": "linzhiyuan@example.com",
+    "phone": "138-0000-0000",
+    "location": "上海",
+    "website": "linzhiyuan.example.com",
+    "github": "github.com/linzhiyuan",
+    "extras": [
+      {
+        "label": "到岗时间",
+        "value": "可立即到岗"
+      },
+      {
+        "label": "政治面貌",
+        "value": "共青团员"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "summary",
+      "type": "summary",
+      "title": "个人简介",
+      "visible": true,
+      "text": "2 年前端开发经验，熟悉 React 与 TypeScript，擅长把复杂业务拆解为可复用的组件与工具。主导过首屏性能优化与组件库建设，关注工程质量与用户体验，期待在更大的产品场景里持续创造价值。"
+    },
+    {
+      "id": "education",
+      "type": "education",
+      "title": "教育背景",
+      "visible": true,
+      "items": [
+        {
+          "school": "华东理工大学",
+          "major": "计算机科学与技术",
+          "degree": "本科",
+          "start": "2020.09",
+          "end": "2024.06",
+          "location": "上海",
+          "gpa": "3.8 / 4.0（专业前 10%）",
+          "highlights": [
+            "主修课程：数据结构、操作系统、计算机网络、数据库原理",
+            "荣誉：校级一等奖学金（2022）、优秀毕业生（2024）"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "experience",
+      "type": "experience",
+      "title": "实习与工作经历",
+      "visible": true,
+      "items": [
+        {
+          "company": "星图科技有限公司",
+          "role": "前端开发工程师",
+          "location": "上海",
+          "start": "2024.07",
+          "end": "至今",
+          "highlights": [
+            "**性能优化**：定位首屏渲染瓶颈，拆分路由级代码并引入图片懒加载，首屏 LCP 从 3.2s 降至 1.4s。",
+            "**组件建设**：从 0 到 1 搭建 [组件库](https://example.com/ui)，沉淀 30+ 基础组件，新页面开发效率提升约 40%。",
+            "**质量保障**：推动单元测试与端到端测试接入 CI，核心链路覆盖率达到 85%，线上缺陷数下降 30%。"
+          ]
+        },
+        {
+          "company": "青禾互联科技有限公司",
+          "role": "前端开发实习生",
+          "location": "上海",
+          "start": "2023.07",
+          "end": "2023.12",
+          "highlights": [
+            "参与商家后台重构，将 12 个存量页面迁移至 React + TypeScript，代码体积减少 25%。",
+            "协助接入前端监控与错误上报，建立每周异常复盘机制，平均定位时间缩短一半。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "projects",
+      "type": "projects",
+      "title": "项目经历",
+      "visible": true,
+      "items": [
+        {
+          "name": "ResumeLens 开源简历解析工具",
+          "role": "核心开发者",
+          "link": "github.com/linzhiyuan/resumelens",
+          "start": "2023.03",
+          "end": "2023.08",
+          "highlights": [
+            "使用 React + Web Worker 实现 PDF 简历离线解析与字段抽取，GitHub 累计 Star 600+。",
+            "编写 GitHub Actions 自动化发布流程，把版本发布耗时从 20 分钟缩短至 5 分钟。"
+          ]
+        },
+        {
+          "name": "校园二手交易平台",
+          "role": "前端负责人",
+          "link": "",
+          "start": "2022.09",
+          "end": "2023.01",
+          "highlights": [
+            "负责商品列表、聊天与订单模块前端实现，服务校内 3000+ 注册用户。",
+            "设计基于 WebSocket 的实时消息方案，消息延迟稳定在 200ms 以内。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "type": "skills",
+      "title": "专业技能",
+      "visible": true,
+      "items": [
+        {
+          "label": "前端",
+          "value": "HTML / CSS / JavaScript / TypeScript / React / Vue"
+        },
+        {
+          "label": "工程化",
+          "value": "Vite / Webpack / Git / CI/CD / Jest"
+        },
+        {
+          "label": "其他",
+          "value": "Node.js / Python / Figma / 英语 CET-6"
+        }
+      ]
+    },
+    {
+      "id": "awards",
+      "type": "awards",
+      "title": "荣誉奖项",
+      "visible": true,
+      "items": [
+        {
+          "title": "国家励志奖学金",
+          "org": "教育部",
+          "date": "2022.10"
+        },
+        {
+          "title": "全国大学生数学建模竞赛 省级二等奖",
+          "org": "中国工业与应用数学学会",
+          "date": "2023.09"
+        }
+      ]
+    }
+  ]
+}

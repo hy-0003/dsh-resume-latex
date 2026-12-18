@@ -1,0 +1,13 @@
+{
+  "id": "navy-sidebar",
+  "name": "深蓝侧栏",
+  "description": "左侧深蓝通栏侧栏放联系方式、专业技能与荣誉奖项，右侧主栏写经历。层次分明、信息密度高，适合经历较丰富的求职者。",
+  "tags": ["双栏", "侧栏", "通用", "校招"],
+  "accent": "#15335B",
+  "version": "1.0.0",
+  "author": "dsh-resume-latex",
+  "license": "MIT",
+  "paper": "A4",
+  "language": "zh-CN",
+  "order": 30
+}

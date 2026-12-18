@@ -1,0 +1,139 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { normalizeResume, createEmptyResume, createSection, sectionHasContent, renderableSections, resumeFileStem } from '../shared/schema.js';
+import { latexEscape, latexInline, latexBlock, webLink, renderResumeTex } from '../lib/latex.js';
+import { ResumeStore } from '../lib/store.js';
+import { listTemplates, renderTemplate, templatePreviewPath, SAMPLE_RESUME_PATH } from '../lib/templates.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const sample = JSON.parse(fs.readFileSync(SAMPLE_RESUME_PATH, 'utf8'));
+
+test('resume schema normalizes and preserves order and highlights', () => {
+  const normalized = normalizeResume(sample);
+  assert.equal(normalized.basics.name, '林知远');
+  assert.deepEqual(normalized.sections.map((s) => s.id), ['summary', 'education', 'experience', 'projects', 'skills', 'awards']);
+  const exp = normalized.sections.find((s) => s.type === 'experience');
+  assert.equal(exp.items.length, 2);
+  assert.ok(exp.items[0].highlights[0].includes('**性能优化**'));
+  // unknown fields are dropped and malformed values are coerced
+  const odd = normalizeResume({ basics: { name: ' 张三 ', junk: 1 }, sections: [{ type: 'education', items: [{ school: '某大学', junk: 'x', highlights: ['a'] }] }] });
+  assert.equal(odd.basics.name, '张三');
+  assert.equal(odd.basics.junk, undefined);
+  assert.equal(odd.sections[0].items[0].junk, undefined);
+  assert.equal(odd.sections[0].title, '教育背景');
+  assert.throws(() => normalizeResume(null), /简历数据/);
+});
+
+test('blank sections are hidden from templates until they have content', () => {
+  const blank = createEmptyResume();
+  const sec = createSection('projects');
+  assert.equal(sectionHasContent(sec), false);
+  sec.visible = true;
+  sec.items[0].name = '一个项目';
+  assert.equal(sectionHasContent(sec), true);
+  assert.equal(renderableSections({ sections: [sec] }).length, 1);
+  sec.visible = false;
+  assert.equal(renderableSections({ sections: [sec] }).length, 0);
+  assert.equal(resumeFileStem({ basics: { name: '张/三' } }), '张三-简历');
+});
+
+test('LaTeX escaping and inline markup produce safe commands', () => {
+  assert.equal(latexEscape('A&B 100% $x_1$ #2 {y} ~ ^ \\'), 'A\\&B 100\\% \\$x\\_1\\$ \\#2 \\{y\\} \\textasciitilde{} \\textasciicircum{} \\textbackslash{}');
+  assert.equal(latexInline('**性能** 与 [链接](https://example.com/a_b)'), '\\textbf{性能} 与 \\href{https://example.com/a\\_b}{链接}');
+  assert.equal(latexInline('a\nb'), 'a b');
+  assert.equal(latexBlock('第一段\n第二段'), '第一段\\par\n第二段');
+  assert.equal(latexInline('未闭合 **bold'), '未闭合 **bold');
+  assert.equal(webLink('example.com'), '\\href{https://example.com}{example.com}');
+  assert.equal(webLink(''), '');
+  // Template output uses raw helper values, while plain expressions are escaped.
+  const tex = renderResumeTex('<%= name %> / <%- inline(bold) %>', { basics: {}, sections: [] }, { name: 'A&B', bold: '**好**' });
+  assert.equal(tex.trim(), 'A\\&B / \\textbf{好}');
+});
+
+test('all bundled templates render the sample and have previews', () => {
+  const templates = listTemplates();
+  assert.equal(templates.length >= 3 && templates.length <= 8, true, `expected 3–8 templates, got ${templates.length}`);
+  assert.equal(new Set(templates.map((t) => t.id)).size, templates.length);
+  for (const t of templates) {
+    for (const tag of ['单栏', '通用']) {
+      if (t.id === 'ink-classic') assert.ok(t.tags.includes(tag));
+    }
+    const p = templatePreviewPath(t.id);
+    assert.ok(p && fs.existsSync(p), `preview missing for ${t.id}`);
+    assert.ok(fs.statSync(p).size > 1024, `preview too small for ${t.id}`);
+    const tex = renderTemplate(t.id, normalizeResume(sample));
+    assert.ok(tex.includes('\\documentclass'), t.id);
+    assert.ok(tex.includes('\\begin{document}') && tex.includes('\\end{document}'), t.id);
+    assert.ok(tex.includes('林知远'), t.id);
+    assert.ok(!tex.includes('<%'), `unprocessed tag in ${t.id}`);
+    assert.ok(!tex.includes('\\textbackslash{}textbf'), `double-escaped markup in ${t.id}`);
+    assert.ok(tex.includes('\\textbf{性能优化}'), `markup missing in ${t.id}`);
+  }
+});
+
+test('store revision, conflict, template switching, fork reset and archives', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-resume-latex-store-'));
+  try {
+    const store = new ResumeStore({ dataDir: dir });
+    assert.equal(store.readState().rev, 1);
+    assert.equal(store.readResume().basics.name, '林知远');
+    const r1 = store.readResume();
+    r1.basics.name = '李四';
+    const saved = store.saveResume(r1, 1);
+    assert.equal(saved.ok, true);
+    assert.equal(saved.overview.rev, 2);
+    assert.equal(store.readResume().basics.name, '李四');
+    const stale = store.saveResume(r1, 1);
+    assert.equal(stale.ok, false);
+    assert.equal(stale.conflict, true);
+    assert.equal(stale.overview.rev, 2);
+
+    const templated = store.setTemplate('jade-minimal', 2);
+    assert.equal(templated.ok, true);
+    assert.equal(templated.overview.activeTemplateId, 'jade-minimal');
+    const revAfterTemplate = templated.overview.rev;
+
+    const baseTex = store.getTex().tex;
+    assert.ok(baseTex.includes('\\documentclass'));
+    assert.ok(baseTex.includes('李四'));
+    const fork = store.saveTex(`${baseTex}\n% hand edit\n`, revAfterTemplate);
+    assert.equal(fork.ok, true);
+    assert.equal(fork.overview.sourceMode, 'forked');
+    assert.ok(store.getTex().tex.includes('% hand edit'));
+    const revAfterFork = fork.overview.rev;
+
+    // Editing structured data while forked does not replace the source.
+    const data = store.readResume();
+    data.basics.name = '王五';
+    const savedWhileFork = store.saveResume(data, revAfterFork);
+    assert.equal(savedWhileFork.ok, true);
+    assert.ok(store.getTex().tex.includes('% hand edit'));
+    assert.ok(!store.getTex().tex.includes('王五'));
+
+    const reset = store.resetTex();
+    assert.equal(reset.ok, true);
+    assert.equal(reset.overview.sourceMode, 'template');
+    assert.ok(store.getTex().tex.includes('王五'));
+    assert.ok(!store.getTex().tex.includes('% hand edit'));
+    const archived = fs.readdirSync(path.join(dir, 'archives'));
+    assert.equal(archived.length, 1);
+
+    // Switching template archives a fork too.
+    store.saveTex('\\documentclass{article}\\begin{document}手改\\end{document}', store.readState().rev);
+    const switched = store.setTemplate('ink-classic', store.readState().rev);
+    assert.equal(switched.ok, true);
+    assert.equal(switched.overview.sourceMode, 'template');
+    assert.equal(fs.readdirSync(path.join(dir, 'archives')).length, 2);
+
+    const blanked = store.resetResume('blank');
+    assert.equal(blanked.overview.resume.sections.length, 0);
+    const sampled = store.resetResume('sample');
+    assert.ok(sampled.overview.resume.sections.length >= 5);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,13 @@
+{
+  "id": "academic-maroon",
+  "name": "学术墨韵",
+  "description": "绛红细线与带编号的章节标题，书卷气的单栏版式。适合考研复试、科研申请、学术交流与教育类岗位。",
+  "tags": ["单栏", "学术", "考研", "科研"],
+  "accent": "#6E2A2A",
+  "version": "1.0.0",
+  "author": "dsh-resume-latex",
+  "license": "MIT",
+  "paper": "A4",
+  "language": "zh-CN",
+  "order": 40
+}

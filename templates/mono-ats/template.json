@@ -1,0 +1,13 @@
+{
+  "id": "mono-ats",
+  "name": "黑白 ATS",
+  "description": "纯黑白、无图标、无装饰的单栏版式，结构清晰、机器友好。适合网申、大厂校招机筛与需要朴素材质的岗位。",
+  "tags": ["单栏", "ATS", "网申", "极简"],
+  "accent": "#1C1C1C",
+  "version": "1.0.0",
+  "author": "dsh-resume-latex",
+  "license": "MIT",
+  "paper": "A4",
+  "language": "zh-CN",
+  "order": 50
+}

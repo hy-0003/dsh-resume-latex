@@ -1,0 +1,155 @@
+# LaTeX 简历工作台 · dsh-resume-latex
+
+在 DeepSeek Harness 里，用中文 LaTeX 模板写简历：不会 LaTeX 也能像填表一样选模板、改内容、看实时 PDF；懂 LaTeX 的人可以打开源码直接改。
+
+这是 MVP 第一版：**5 个中文模板、表单编辑、DSH 对话改稿、本机 XeLaTeX 编译、源码高级模式**。内容全部保存在本机，没有账号、上传或云编译。
+
+## 功能
+
+- **5 个中文 LaTeX 简历模板**：一个统一的数据结构 `resume.json` 驱动全部模板，切换模板不丢内容。
+- **模板库**：卡片 + 第一页预览图 + 标签筛选。模板可选：单栏、双栏、学术、ATS、极简、校招、社招等。
+- **结构化编辑器**：基本信息、教育、工作/实习、项目、技能、奖项、自定义模块；模块可增删、拖动或用上下按钮排序、可隐藏；条目可增删/排序；要点支持 `**加粗**` 与 `[文字](https://链接)`。
+- **实时 PDF 预览 + 导出**：保存后自动用本机 XeLaTeX 编译，右侧显示 PDF；一键「导出 PDF」（文件名 `<姓名>-简历.pdf`）。
+- **DSH 一句话改简历**：Agent 通过工具读写同一份 `resume.json`，例如「把第一段实习的要点改成 STAR 写法」「把个人简介收成三句」。改完后右侧面板会自动刷新，并自动重新编译。
+- **LaTeX 源码模式**：查看当前生成的 `main.tex`、在页面里直接编辑、保存后成为「独立源码版本」并编译；可导出 `.tex` 拿去 Overleaf 或 VS Code 打开；可恢复由模板重新生成（旧源码自动归档到本机）。
+- **模板作者规范**：模板目录 = `template.json` + `main.tex` + 预览图。详见 [docs/template-format.md](docs/template-format.md) 与 [docs/UPLOAD.md](docs/UPLOAD.md)。
+
+## 当前状态（MVP）
+
+- 面向 **DSH Desktop 0.3.0-rc.4**（Windows）开发与实测；`engines.dsh` 声明 `>=0.3.0-rc.4 <0.4.0-0`。
+- 编译需要本机有 **XeLaTeX**。本机已安装 TeX Live 2026，插件会自动探测 `xelatex` 并编译。
+- 还没做「一键装 TeX」：换一台没有 TeX 的电脑，请先安装 TeX Live / MiKTeX / TinyTeX，或把环境变量 `DSH_RESUME_XELATEX` 设成 `xelatex.exe` 的完整路径。
+- 市集 / 公开上传商店还没做。当前模板由维护者审核后放进 `templates/`。
+
+## 安装（开发版 / 本机）
+
+已在当前 DSH Desktop 里安装并启用。临时重装或给另一台电脑装：
+
+```powershell
+# 在能运行 dsh 命令行的环境里
+dsh plugin --profile desktop add "C:\完整路径\dsh-resume-latex"
+```
+
+也可以打开 DSH 的「插件」页 → 「添加插件」→ 选择或填写这个本地目录。
+安装/更新后重启对应的 profile（本机的 desktop profile）。构建过的 `client.js` 已包含在包里，使用者不需要自己运行 esbuild。
+
+## 怎么用
+
+1. 打开 DSH，左侧边栏会看到新的 **「简历」** 图标（在「插件」「市场」旁边）。点它进入工作台。
+2. 第一次打开会载入一份虚构的示例简历（林知远 / 前端开发工程师），直接改就行。
+3. 左边填内容——改完约 0.65 秒自动保存，然后自动编译；右边看 PDF 预览。
+4. 想换版式：点顶部的 **「模板库」**，用标签筛选，选一个模板点「使用此模板」。
+5. 想加模块：左边列表最下方有 **「＋ 添加模块」**，可加教育、实习、项目、技能、奖项、自定义等模块。
+6. 想改语气/内容：直接对 DSH 说，例如：
+   - 「把我的简历第二段实习的第一个要点改成 STAR 写法，带量化结果」
+   - 「把个人简介压缩到三句话以内」
+   - 「换到『深蓝侧栏』模板，然后把我新加的项目经历也排进去」
+   - 「看看当前 LaTeX 源码的第一页有没有排版问题」
+7. 导出：点右上角 **「导出 PDF」**；或在 **「LaTeX 源码」** 页点「导出 .tex」。
+8. 高级模式：**「LaTeX 源码」** 页可直接编辑 `.tex`。点「保存并编译」后，这会成为「独立源码版本」，之后表单修改只保存数据、不会改变这份源码生成的 PDF。想回到模板生成：点「恢复模板生成源码」（当前手改版归档到 `archives/`）。
+
+> 中文提示：截图里如果显示主题是英文/中文都不影响；插件界面目前是中文。
+
+## 五个内置模板
+
+| id | 名称 | 版式与适用 |
+|---|---|---|
+| `ink-classic` | 墨蓝经典 | 单栏、衬线风格、深蓝标题配细线；通用、校招、国央企。当前默认模板 |
+| `jade-minimal` | 青瓷极简 | 单栏、青瓷色竖条、左对齐留白；产品、运营、设计、技术 |
+| `navy-sidebar` | 深蓝侧栏 | 双栏：左侧深蓝通栏放联系方式、技能、荣誉；右侧主栏写经历；经历较丰富时好用 |
+| `academic-maroon` | 学术墨韵 | 单栏、绛红、带编号章节；考研复试、科研申请、教育类岗位 |
+| `mono-ats` | 黑白 ATS | 纯黑白、无图标、无装饰的单栏；网申、机筛、朴素风格 |
+
+示例内容中的电话、邮箱、公司、项目均为虚构占位。模板的 `main.tex` 是完整可读的 XeLaTeX 源码，可自行复制修改（新模板规范见 [docs/template-format.md](docs/template-format.md)）。
+
+## DSH 工具
+
+安装后 Agent 会看到这些工具（都操作同一份 `resume.json` / 源码）：
+
+| 工具 | 作用 |
+|---|---|
+| `resume_latex_get` | 读取当前简历 JSON、版本、当前模板与模式 |
+| `resume_latex_list_templates` | 列出可用模板 |
+| `resume_latex_set` | 用修改后的完整简历 JSON 替换（先读再写，可带 `expectedRev` 防覆盖）；保存后自动编译 |
+| `resume_latex_set_template` | 切换模板（会归档手改源码并重新生成），自动编译 |
+| `resume_latex_compile` | 只编译当前状态，返回页数、耗时、导出路径或错误行 |
+| `resume_latex_get_source` | 读取当前完整 LaTeX 源码 |
+| `resume_latex_set_source` | 把手改源码保存为独立版本并编译 |
+| `resume_latex_reset_source` | 放弃独立源码，恢复模板生成并编译 |
+
+工具返回 JSON 文本；编译失败会返回 `error`、`errorLines` 和日志尾部，便于 Agent 自己修。
+
+## 数据都在哪
+
+默认在 `%DSH_HOME%/resume-latex/`（本机即 `C:\Users\86182\.dsh\resume-latex\`，可用环境变量 `DSH_RESUME_LATEX_DATA_DIR` 覆盖）：
+
+```
+resume.json            结构化简历数据（表单和 DSH 工具的共同源头）
+state.json             rev 版本号、当前模板、源码模式、上次编译结果
+fork.tex               手改的独立 LaTeX 源码（存在且 sourceMode=forked 时使用）
+builds\current\        编译工作目录：main.tex、main.log、main.pdf
+exports\               导出的 PDF：<姓名>-简历.pdf
+archives\              被恢复/切换模板时归档的独立源码 fork-时间戳.tex
+```
+
+- **XeLaTeX** 自动在 PATH 与常见安装目录（TeX Live / MiKTeX / TinyTeX）里查找。自定义路径用环境变量 `DSH_RESUME_XELATEX`。
+- 编译参数包含 `-no-shell-escape`，不会让 LaTeX 执行系统命令；模板里也无需 shell-escape。
+- 插件不联网。只有你主动使用的 DSH 模型对话会把内容发给模型服务商（由 DSH 本身的模型设置决定）。
+
+## 已知限制（诚实版）
+
+- 只支持受控的 `resume.json` 数据模型与内置模板渲染，**不能把任意第三方 LaTeX 简历直接丢进来变成表单**。想加新模板请按规范改 `main.tex`。
+- 没有照片上传（新模板/数据模型暂未包含头像字段）。
+- 「像 Word 一样改」指的是**改内容**：表单/要点层面。不是拖拽自由排版；版式由模板决定。
+- 源码模式和表单模式**不做双向同步**：手改源码后就作为独立版本，表单修改不再影响 PDF；恢复模板生成会归档手改源码。
+- 页数/排版不会自动适配一页；内容多了会自然翻页。改模板 CSS/宏包要自己负责编译通过。
+- 未做自动安装 TeX、未做云编译、未做公开模板商店/上传后台、未做账号与多人协作。
+- `navy-sidebar` 把 `skills`、`awards` 两类模块固定放在左侧深蓝栏，其余模块按你排的顺序放右侧。
+- 模板预览图是示例简历的第一页（静态图），不是你的实时内容；实时内容看右侧 PDF。
+
+## 常见问题
+
+**编译失败「没有找到本机 XeLaTeX」**
+→ 安装 TeX Live / MiKTeX / TinyTeX 后有 `xelatex` 在 PATH，或设置 `DSH_RESUME_XELATEX`；重开面板会刷新状态。
+
+**编译失败、报某行 Undefined control sequence**
+→ 切到「LaTeX 源码」看完整日志；一般是手改源码写错命令或用了未安装的宏包。把错误行改掉，或点「恢复模板生成源码」。表单模式下如果某段文字里有孤立的 `\`、`{`、`}` 等符号也会被转义，通常没问题；若仍失败请把日志尾部和内容发我。
+
+**在面板有没保存的修改时，我又让 DSH 改了简历**
+→ 顶部会出现冲突提示。先复制需要保留的文字，再点「载入最新版本」。面板不会悄悄覆盖任何一边。
+
+**为什么中文没有缺字方框？**
+→ 模板用 `ctex` + Fandol 字体（`fontset=fandol`），随 TeX Live 一起安装，跨机器不依赖 Windows 的宋体/黑体；但也因此请使用完整 TeX Live 或带 ctex/Fandol 的 MiKTeX。
+
+## 开发与测试
+
+```powershell
+pnpm install                 # 仅开发用：esbuild、react、jsdom 等
+node scripts/build-client.mjs # 构建 client.js（改了 client/src 后必须）
+node scripts/make-previews.mjs # 用示例简历重拍 5 张模板预览图（需 xelatex + pdftoppm）
+node scripts/check-bundle.mjs  # 检查包结构与元数据
+node --test test/unit.test.mjs # 数据结构 / 转义 / 模板渲染 / store
+node --test --test-force-exit test/ui-smoke.test.mjs # 真实 client.js + 真 XeLaTeX 的 jsdom 集成测试
+```
+
+`ui-smoke.test.mjs` 会在无 `xelatex` 的机器上自动跳过。测试数据都在系统临时目录，不碰真实的 `DSH_HOME/resume-latex`。
+
+目录结构：
+
+```
+dsh-resume-latex/
+├─ index.js / lib/           Host 插件：store、路由、工具、LaTeX 编译
+├─ shared/schema.js          表单/模板/测试共用的简历数据模型
+├─ client/src/               React 客户端源码（构建为根目录 client.js）
+├─ templates/<id>/           template.json + main.tex + preview.png
+├─ samples/sample-resume.json 示例简历（全部为虚构内容）
+├─ locale/zh.json, en.json   插件管理器里的标题与说明
+├─ docs/template-format.md   模板规范
+├─ docs/UPLOAD.md            投稿/审核流程
+├─ scripts/                  构建、预览图、预检
+└─ test/                     单元 + UI 集成测试
+```
+
+## 许可
+
+MIT。模板的 `main.tex` 为本项目原创排版，欢迎按 MIT 使用和改；第三方模板若引用，请保留原作者许可与署名。

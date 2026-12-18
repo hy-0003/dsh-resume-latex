@@ -1,0 +1,13 @@
+{
+  "id": "jade-minimal",
+  "name": "青瓷极简",
+  "description": "青瓷色细竖条与无衬线标题，左对齐的留白版式。干净克制，适合产品、运营、设计与技术岗位。",
+  "tags": ["单栏", "极简", "产品", "技术"],
+  "accent": "#2F6F68",
+  "version": "1.0.0",
+  "author": "dsh-resume-latex",
+  "license": "MIT",
+  "paper": "A4",
+  "language": "zh-CN",
+  "order": 20
+}

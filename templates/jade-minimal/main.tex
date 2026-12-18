@@ -1,0 +1,98 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[UTF8,fontset=fandol]{ctex}
+\usepackage[a4paper,top=1.35cm,bottom=1.2cm,left=1.7cm,right=1.7cm]{geometry}
+\usepackage{xcolor}
+\usepackage{fontawesome5}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{tabularx}
+\definecolor{jade}{HTML}{2F6F68}
+\definecolor{jadedark}{HTML}{1D3B38}
+\definecolor{jadesoft}{HTML}{52706B}
+\definecolor{jademuted}{HTML}{7C8D89}
+\definecolor{jadeline}{HTML}{D3E1DE}
+\hypersetup{hidelinks,unicode}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedbottom
+\setlist[itemize]{leftmargin=1.15em,labelsep=0.55em,topsep=2pt,itemsep=1.1pt,parsep=0pt,partopsep=0pt,label={\color{jade}\rule[0.22ex]{0.6em}{0.75pt}}}
+\titleformat{\section}{\normalfont\large\heiti\bfseries\color{jadedark}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\newcommand{\jadebar}{\textcolor{jade}{\rule[-0.12em]{2.6pt}{1.03em}}\hspace{0.55em}}
+\newcommand{\metasep}{\hspace{0.45em}{\color{jade}\raisebox{0.15ex}{\tiny\textperiodcentered}}\hspace{0.45em}}
+\newcommand{\contactsep}{\hspace{0.7em}{\color{jadeline}\small\textperiodcentered}\hspace{0.7em}}
+\begin{document}
+\thispagestyle{empty}
+<% const cleanExtras = extras.filter(function(e){ return has(e.label) || has(e.value); }); %>
+\noindent
+\begin{minipage}[t]{0.56\linewidth}
+\vspace{0pt}
+{\fontsize{26}{30}\selectfont\heiti\bfseries\color{jadedark} <%= esc(basics.name) %>}\par
+<% if (has(basics.headline)) { %>\vspace{3pt}{\color{jade}\small\bfseries <%= esc(basics.headline) %>}\par<% } %>
+<% if (cleanExtras.length) { %>\vspace{4pt}{\footnotesize\color{jademuted} <% cleanExtras.forEach(function(e, i) { %><% if (i) { %>\hspace{0.9em}<% } %><%= esc(e.label) %><% if (has(e.label) && has(e.value)) { %>：<% } %><%= esc(e.value) %><% }); %>}\par<% } %>
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.40\linewidth}
+\vspace{0pt}
+\raggedleft\small\color{jadesoft}
+<% if (has(basics.phone)) { %>\faMobile*\hspace{0.5em}<%= esc(basics.phone) %>\par<% } %>
+<% if (has(basics.email)) { %>\faEnvelope\hspace{0.5em}<%- mailLink(basics.email) %>\par<% } %>
+<% if (has(basics.location)) { %>\faMapMarker*\hspace{0.5em}<%= esc(basics.location) %>\par<% } %>
+<% if (has(basics.website)) { %>\faGlobe\hspace{0.5em}<%- webLink(basics.website) %>\par<% } %>
+<% if (has(basics.github)) { %>\faGithub\hspace{0.5em}<%- webLink(basics.github) %>\par<% } %>
+\end{minipage}
+\par\vspace{7pt}
+{\color{jadeline}\rule{\linewidth}{0.9pt}}\par
+<% sections.forEach(function(s) { %>
+\section*{\jadebar{}<%= s.title %>}
+<% if (s.type === 'summary') { %>
+<%- block(s.text) %>
+<% } else if (s.type === 'education') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.school) || has(item.start) || has(item.end)) { %>{\heiti\bfseries\color{jadedark} <%= esc(item.school) %>}\hfill{\small\color{jademuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.degree) || has(item.major) || has(item.location) || has(item.gpa)) { %><% if (has(item.degree)) { %>{\small\color{jadedark} <%= esc(item.degree) %>}<% } %><% if (has(item.degree) && has(item.major)) { %>\metasep<% } %><% if (has(item.major)) { %>{\small\color{jadesoft} <%= esc(item.major) %>}<% } %><% if (has(item.location)) { %>\metasep{\small\color{jadesoft} <%= esc(item.location) %>}<% } %><% if (has(item.gpa)) { %>\metasep{\small\color{jadesoft} 成绩 <%= esc(item.gpa) %>}<% } %>\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{3pt}
+<% }); %>
+<% } else if (s.type === 'experience') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.company) || has(item.role) || has(item.start) || has(item.end)) { %>{\heiti\bfseries\color{jadedark} <%= esc(item.company) %>}<% if (has(item.role)) { %>\hspace{0.65em}{\small\color{jade}\bfseries <%= esc(item.role) %>}<% } %><% if (has(item.location)) { %>\hspace{0.5em}{\small\color{jademuted} <%= esc(item.location) %>}<% } %>\hfill{\small\color{jademuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{3pt}
+<% }); %>
+<% } else if (s.type === 'projects') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.name) || has(item.start) || has(item.end)) { %>{\heiti\bfseries\color{jadedark} <%= esc(item.name) %>}\hfill{\small\color{jademuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.role) || has(item.link)) { %>{\small <% if (has(item.role)) { %>\color{jade}\bfseries <%= esc(item.role) %><% } %><% if (has(item.role) && has(item.link)) { %>\metasep<% } %><% if (has(item.link)) { %>\color{jadesoft} <%- webLink(item.link) %><% } %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{3pt}
+<% }); %>
+<% } else if (s.type === 'skills') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.label) || has(item.value)) { %>\noindent<% if (has(item.label)) { %>{\heiti\bfseries\color{jadedark} <%= esc(item.label) %>}<% if (has(item.value)) { %>\hspace{0.8em}<% } %><% } %><% if (has(item.value)) { %><%- inline(item.value) %><% } %>\par\vspace{2pt}<% } %>
+<% }); %>
+<% } else if (s.type === 'awards') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.title) || has(item.date)) { %><% if (has(item.title)) { %>{\bfseries\color{jadedark} <%= esc(item.title) %>}<% } %><% if (has(item.org)) { %>\hspace{0.6em}{\small\color{jademuted} <%= esc(item.org) %>}<% } %>\hfill{\small\color{jademuted} <%= esc(item.date) %>}\par<% } %>
+<% }); %>
+<% } else { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.title) || has(item.start) || has(item.end)) { %>{\heiti\bfseries\color{jadedark} <%= esc(item.title) %>}\hfill{\small\color{jademuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.subtitle) || has(item.location)) { %>{\small\color{jadesoft} <% if (has(item.subtitle)) { %><%= esc(item.subtitle) %><% } %><% if (has(item.subtitle) && has(item.location)) { %>\metasep<% } %><% if (has(item.location)) { %><%= esc(item.location) %><% } %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{3pt}
+<% }); %>
+<% } %>
+<% }); %>
+\end{document}

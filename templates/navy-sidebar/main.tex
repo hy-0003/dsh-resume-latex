@@ -1,0 +1,117 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[UTF8,fontset=fandol]{ctex}
+\usepackage[a4paper,top=1.2cm,bottom=1.15cm,left=0cm,right=1.25cm]{geometry}
+\usepackage{xcolor}
+\usepackage{fontawesome5}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage{paracol}
+\usepackage{array}
+\usepackage{changepage}
+\definecolor{sidebg}{HTML}{15335B}
+\definecolor{sideink}{HTML}{DCE8F4}
+\definecolor{sideaccent}{HTML}{82C3D9}
+\definecolor{ink}{HTML}{20344A}
+\definecolor{inksoft}{HTML}{45627F}
+\definecolor{inkmuted}{HTML}{62758A}
+\definecolor{inkline}{HTML}{CCD8E5}
+\hypersetup{hidelinks,unicode}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedbottom
+\setlist[itemize]{leftmargin=1.1em,labelsep=0.45em,topsep=2pt,itemsep=1.1pt,parsep=0pt,partopsep=0pt,label={\color{sidebg}\scriptsize\textbullet}}
+\titleformat{\section}{\normalfont\large\heiti\bfseries\color{ink}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+\newcommand{\navybar}{\textcolor{sidebg}{\rule[-0.12em]{2.6pt}{1.0em}}\hspace{0.55em}}
+\newcommand{\metasep}{\hspace{0.45em}{\color{inkline}\textperiodcentered}\hspace{0.45em}}
+\columnratio{0.315}
+\setlength{\columnsep}{0pt}
+\backgroundcolor{c[0]}{sidebg}
+\begin{document}
+\thispagestyle{empty}
+<% const sideSections = sections.filter(function(s){ return s.type === 'skills' || s.type === 'awards'; }); %>
+<% const mainSections = sections.filter(function(s){ return s.type !== 'skills' && s.type !== 'awards'; }); %>
+\begin{paracol}{2}
+\color{sideink}
+\begin{adjustwidth}{0.6cm}{0.35cm}
+\rightskip=0pt plus 1fil
+\vspace*{0.15cm}
+{\fontsize{23}{26}\selectfont\heiti\bfseries\color{white} <%= esc(basics.name) %>}\par
+<% if (has(basics.headline)) { %>\vspace{3pt}{\color{sideaccent}\bfseries <%= esc(basics.headline) %>}\par<% } %>
+<% if (has(basics.phone)) { %>\vspace{8pt}{\color{sideaccent}\faMobile*}\hspace{0.6em}<%= esc(basics.phone) %>\par<% } %>
+<% if (has(basics.email)) { %>\vspace{3pt}{\color{sideaccent}\faEnvelope}\hspace{0.6em}<%- mailLink(basics.email) %>\par<% } %>
+<% if (has(basics.location)) { %>\vspace{3pt}{\color{sideaccent}\faMapMarker*}\hspace{0.6em}<%= esc(basics.location) %>\par<% } %>
+<% if (has(basics.website)) { %>\vspace{3pt}{\color{sideaccent}\faGlobe}\hspace{0.6em}<%- webLink(basics.website) %>\par<% } %>
+<% if (has(basics.github)) { %>\vspace{3pt}{\color{sideaccent}\faGithub}\hspace{0.6em}<%- webLink(basics.github) %>\par<% } %>
+<% const cleanExtras = extras.filter(function(e){ return has(e.label) || has(e.value); }); %>
+<% if (cleanExtras.length) { %>\vspace{7pt}{\color{sideaccent}\rule{1.15cm}{0.7pt}}\par\vspace{3pt}<% cleanExtras.forEach(function(e) { %><% if (has(e.label)) { %>{\color{sideaccent}\footnotesize <%= esc(e.label) %>}\par<% } %><% if (has(e.value)) { %>{\small <%= esc(e.value) %>}\par<% } %><% }); %><% } %>
+<% sideSections.forEach(function(s) { %>
+\vspace{9pt}
+{\heiti\bfseries\color{white} <%= esc(s.title) %>}\par
+{\color{sideaccent}\rule{1.15cm}{0.7pt}}\par
+\vspace{3pt}
+<% if (s.type === 'skills') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.label) || has(item.value)) { %><% if (has(item.label)) { %>{\color{sideaccent}\bfseries\small <%= esc(item.label) %>}\par<% } %><% if (has(item.value)) { %>{\small <%- inline(item.value) %>}\par<% } %>\vspace{3pt}<% } %>
+<% }); %>
+<% } else { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.title) || has(item.org) || has(item.date)) { %><% if (has(item.title)) { %>{\bfseries\small <%= esc(item.title) %>}\par<% } %><% if (has(item.org)) { %>{\footnotesize <%= esc(item.org) %>}\par<% } %><% if (has(item.date)) { %>{\footnotesize\color{sideaccent} <%= esc(item.date) %>}\par<% } %>\vspace{4pt}<% } %>
+<% }); %>
+<% } %>
+<% }); %>
+\end{adjustwidth}
+\switchcolumn
+\color{ink}
+\begin{adjustwidth}{0.85cm}{0pt}
+<% mainSections.forEach(function(s) { %>
+\section*{\navybar{}<%= s.title %>}
+<% if (s.type === 'summary') { %>
+<%- block(s.text) %>
+<% } else if (s.type === 'education') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.school) || has(item.start) || has(item.end)) { %>{\heiti\bfseries\color{ink} <%= esc(item.school) %>}\hfill{\small\color{inkmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.degree) || has(item.major) || has(item.location) || has(item.gpa)) { %>{\small\color{inksoft} <% if (has(item.degree)) { %><%= esc(item.degree) %><% } %><% if (has(item.degree) && has(item.major)) { %>\metasep{}<% } %><% if (has(item.major)) { %><%= esc(item.major) %><% } %><% if (has(item.location)) { %>\metasep <%= esc(item.location) %><% } %><% if (has(item.gpa)) { %>\metasep 成绩 <%= esc(item.gpa) %><% } %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{3pt}
+<% }); %>
+<% } else if (s.type === 'experience') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.company) || has(item.role) || has(item.start) || has(item.end)) { %>{\heiti\bfseries\color{ink} <%= esc(item.company) %>}<% if (has(item.role)) { %>\hspace{0.6em}{\small\color{sidebg}\bfseries <%= esc(item.role) %>}<% } %>\hfill{\small\color{inkmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.location)) { %>{\small\color{inkmuted} <%= esc(item.location) %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{3pt}
+<% }); %>
+<% } else if (s.type === 'projects') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.name) || has(item.start) || has(item.end)) { %>{\heiti\bfseries\color{ink} <%= esc(item.name) %>}\hfill{\small\color{inkmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.role) || has(item.link)) { %>{\small <% if (has(item.role)) { %>\color{sidebg}\bfseries <%= esc(item.role) %><% } %><% if (has(item.role) && has(item.link)) { %>\metasep{}<% } %><% if (has(item.link)) { %>\color{inksoft} <%- webLink(item.link) %><% } %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{3pt}
+<% }); %>
+<% } else if (s.type === 'awards') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.title) || has(item.date)) { %><% if (has(item.title)) { %>{\bfseries <%= esc(item.title) %>}<% } %><% if (has(item.org)) { %>\hspace{0.6em}{\small\color{inkmuted} <%= esc(item.org) %>}<% } %>\hfill{\small\color{inkmuted} <%= esc(item.date) %>}\par<% } %>
+<% }); %>
+<% } else { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.title) || has(item.start) || has(item.end)) { %>{\heiti\bfseries\color{ink} <%= esc(item.title) %>}\hfill{\small\color{inkmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.subtitle) || has(item.location)) { %>{\small\color{inksoft} <% if (has(item.subtitle)) { %><%= esc(item.subtitle) %><% } %><% if (has(item.subtitle) && has(item.location)) { %>\metasep{}<% } %><% if (has(item.location)) { %><%= esc(item.location) %><% } %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{3pt}
+<% }); %>
+<% } %>
+<% }); %>
+\end{adjustwidth}
+\end{paracol}
+\end{document}

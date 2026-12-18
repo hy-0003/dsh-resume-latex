@@ -1,0 +1,13 @@
+{
+  "id": "ink-classic",
+  "name": "墨蓝经典",
+  "description": "深蓝衬线标题配细线分隔，稳重大方的单栏版式。适合校招、国央企和大多数通用岗位。",
+  "tags": ["单栏", "通用", "校招", "社招"],
+  "accent": "#1F3A5F",
+  "version": "1.0.0",
+  "author": "dsh-resume-latex",
+  "license": "MIT",
+  "paper": "A4",
+  "language": "zh-CN",
+  "order": 10
+}
