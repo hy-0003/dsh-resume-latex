@@ -1,9 +1,23 @@
 {
   "name": "dsh-resume-latex",
-  "version": "0.4.2",
-  "private": true,
+  "version": "1.0.0",
   "description": "Jianmo (简墨) — a LaTeX resume workbench for DeepSeek Harness: choose a Chinese XeLaTeX template, edit with forms or DSH chat, live-preview, export PDF, and edit the LaTeX source when you want to.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hy-0003/dsh-resume-latex.git"
+  },
+  "homepage": "https://github.com/hy-0003/dsh-resume-latex#readme",
+  "bugs": {
+    "url": "https://github.com/hy-0003/dsh-resume-latex/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "latex",
+    "resume",
+    "简历"
+  ],
   "type": "module",
   "main": "index.js",
   "exports": {

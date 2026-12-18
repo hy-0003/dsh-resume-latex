@@ -2,7 +2,11 @@
 
 简墨（Jianmo）是 DeepSeek Harness 里的 LaTeX 简历工作台：不会 LaTeX 也能像填表一样选模板、改内容、看实时 PDF；懂 LaTeX 的人可以打开源码直接改。内部包名仍为 `dsh-resume-latex`，已有数据和工具名不变。
 
-这是 MVP 第一版：**5 个中文模板、表单编辑、DSH 对话改稿、本机 XeLaTeX 编译、源码高级模式**。内容全部保存在本机，没有账号、上传或云编译。
+当前版本 **1.0.0**：**5 个中文模板、表单编辑、DSH 对话改稿、本机 XeLaTeX 编译、源码高级模式**。内容全部保存在本机，没有账号、上传或云编译。
+
+仓库：[github.com/hy-0003/dsh-resume-latex](https://github.com/hy-0003/dsh-resume-latex)
+
+![简墨 · 墨蓝经典模板的简历预览](templates/ink-classic/preview.png)
 
 ## 功能
 
@@ -29,22 +33,20 @@
 
 ## 当前状态（MVP）
 
-- 面向 **DSH Desktop 0.3.0-rc.4**（Windows）开发与实测；`engines.dsh` 声明 `>=0.3.0-rc.4 <0.4.0-0`。
-- 编译需要本机有 **XeLaTeX**。本机已安装 TeX Live 2026，插件会自动探测 `xelatex` 并编译。
+- 面向 **DSH Desktop 0.3.0-rc.4**，在 Windows 上开发与实测；`engines.dsh` 声明 `>=0.3.0-rc.4 <0.4.0-0`。
+- 编译需要本机有 **XeLaTeX**（开发机用 TeX Live 2026 实测），插件会自动探测 `xelatex` 并编译。
 - 还没做「一键装 TeX」：换一台没有 TeX 的电脑，请先安装 TeX Live / MiKTeX / TinyTeX，或把环境变量 `DSH_RESUME_XELATEX` 设成 `xelatex.exe` 的完整路径。
 - 市集 / 公开上传商店还没做。当前模板由维护者审核后放进 `templates/`。
 
-## 安装（开发版 / 本机）
+## 安装
 
-已在当前 DSH Desktop 里安装并启用。临时重装或给另一台电脑装：
+在 DSH 的「插件」页搜索 **简墨** 安装，或者使用命令行：
 
 ```powershell
-# 在能运行 dsh 命令行的环境里
-dsh plugin --profile desktop add "C:\完整路径\dsh-resume-latex"
+dsh plugin --profile <你的 profile> add dsh-resume-latex
 ```
 
-也可以打开 DSH 的「插件」页 → 「添加插件」→ 选择或填写这个本地目录。
-安装/更新后重启对应的 profile（本机的 desktop profile）。构建过的 `client.js` 已包含在包里，使用者不需要自己运行 esbuild。
+也可以从 GitHub Release 下载 `.tgz`，在「插件」页 → 「添加插件」里选择它。构建过的 `client.js` 已包含在包里，使用者不需要自己运行 esbuild。安装/更新后按 DSH 提示重启或刷新。
 
 ## 怎么用
 
@@ -96,7 +98,7 @@ dsh plugin --profile desktop add "C:\完整路径\dsh-resume-latex"
 
 ## 数据都在哪
 
-默认在 `%DSH_HOME%/resume-latex/`（本机即 `C:\Users\86182\.dsh\resume-latex\`，可用环境变量 `DSH_RESUME_LATEX_DATA_DIR` 覆盖）：
+默认在 `%DSH_HOME%/resume-latex/`（可用环境变量 `DSH_RESUME_LATEX_DATA_DIR` 覆盖）：
 
 ```
 resume.json            结构化简历数据（表单和 DSH 工具的共同源头）
