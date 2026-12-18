@@ -119,6 +119,24 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     }, { timeout: 90000 });
     console.log('TEST: initial compile ok');
     await waitFor(() => assert.ok(document.querySelector('iframe.rl-pdf')), { timeout: 10000 });
+    const firstPdfSrc = document.querySelector('iframe.rl-pdf').getAttribute('src');
+    assert.ok(firstPdfSrc.includes('?v='), `pdf preview URL lost its cache-busting query: ${firstPdfSrc}`);
+    const downloadLink = screen.getByRole('link', { name: '导出 PDF' });
+    const downloadHref = downloadLink.getAttribute('href');
+    assert.ok(downloadHref.includes('download=1') && downloadHref.includes('&v='), `download URL lost query: ${downloadHref}`);
+    // The stable published PDF (outside builds/current) is served by the route,
+    // and download=1 delivers the Chinese filename header.
+    assert.equal(store.pdfPath(), path.join(dataDir, 'resume.pdf'));
+    assert.ok(fs.existsSync(store.pdfPath()));
+    const pdfResponse = await globalThis.fetch(firstPdfSrc);
+    assert.equal(pdfResponse.status, 200);
+    const pdfBytes = Buffer.from(await pdfResponse.arrayBuffer());
+    assert.equal(pdfBytes.subarray(0, 4).toString(), '%PDF');
+    const downloadResponse = await globalThis.fetch(downloadHref);
+    assert.equal(downloadResponse.status, 200);
+    assert.match(downloadResponse.headers.get('content-disposition') || '', /attachment/);
+    assert.match(downloadResponse.headers.get('content-disposition') || '', /filename\*=UTF-8''/);
+    await downloadResponse.arrayBuffer();
 
     // Edit a basic field: debounce -> PUT /resume -> recompile.
     const nameInput = screen.getByLabelText('姓名');
@@ -131,13 +149,44 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
       assert.equal(state.lastCompile.atRev, state.rev);
       assert.ok(state.lastCompile.atRev > 1);
     }, { timeout: 60000 });
+    await waitFor(() => {
+      const src = document.querySelector('iframe.rl-pdf')?.getAttribute('src');
+      assert.ok(src && src !== firstPdfSrc, 'PDF iframe src did not change after a new successful compile');
+    }, { timeout: 15000 });
     console.log('TEST: name compiled');
+
+    // Highlight formatting: select text in a bullet, click the B button.
+    const bullet = [...document.querySelectorAll('textarea.rl-hl-input')]
+      .find((t) => t.value.includes('参与商家后台重构'));
+    assert.ok(bullet, 'sample highlight textarea missing');
+    bullet.focus();
+    bullet.setSelectionRange(0, 8); // 参与商家后台重构
+    const bulletRow = bullet.closest('.rl-hl-row');
+    assert.ok(bulletRow);
+    fireEvent.click(within(bulletRow).getByTitle('把选中的文字加粗（**文字**）'));
+    await waitFor(() => {
+      const exp = store.readResume().sections.find((s) => s.id === 'experience');
+      assert.ok(exp.items[1].highlights[0].startsWith('**参与商家后台重构**'));
+    }, { timeout: 15000 });
+    await waitFor(() => {
+      const state = store.readState();
+      assert.equal(state.lastCompile?.ok, true, state.lastCompile?.error);
+      assert.equal(state.lastCompile.atRev, state.rev);
+    }, { timeout: 60000 });
+    console.log('TEST: bold formatting saved and compiled');
 
     // Gallery: filter chips exist, switch template through the card button.
     fireEvent.click(screen.getByRole('tab', { name: '模板库' }));
     console.log('TEST: gallery opened');
     await screen.findByRole('heading', { name: '模板库' });
     assert.ok(screen.getByRole('button', { name: '双栏' }));
+    const previewUrls = [...document.querySelectorAll('.rl-tcard-preview img')].map((img) => img.getAttribute('src'));
+    assert.equal(previewUrls.length, 5);
+    assert.ok(previewUrls.every((u) => u.includes('?id=') && u.includes('&v=')), `template preview URLs lost their ids: ${previewUrls[0]}`);
+    const previewResponse = await globalThis.fetch(previewUrls[0]);
+    assert.equal(previewResponse.status, 200);
+    assert.match(previewResponse.headers.get('content-type') || '', /image\/png/);
+    await previewResponse.arrayBuffer();
     const jadeCard = screen.getByRole('heading', { name: '青瓷极简' }).closest('article');
     assert.ok(jadeCard);
     fireEvent.click(within(jadeCard).getByRole('button', { name: '使用此模板' }));
@@ -161,7 +210,26 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     }, { timeout: 20000 });
     const original = editor.value;
     console.log('TEST: source editor loaded');
-    fireEvent.change(editor, { target: { value: `${original}\n% dsh-ui-smoke\n` } });
+
+    // Dirty-source conflict: an external save (DSH tool, another panel) must
+    // produce a conflict instead of silently overwriting the unsaved source.
+    fireEvent.change(editor, { target: { value: `${original}\n% local unsaved\n` } });
+    const remote = store.readResume();
+    remote.sections.find((s) => s.id === 'summary').text += ' 【远程改稿】';
+    assert.equal(store.saveResume(remote, store.readState().rev).ok, true);
+    await screen.findByText(/内容已在别处更新/, {}, { timeout: 15000 });
+    console.log('TEST: source conflict banner shown');
+    fireEvent.click(screen.getByRole('button', { name: '载入最新版本' }));
+    await waitFor(() => {
+      const el = document.querySelector('textarea[aria-label="LaTeX 源码编辑器"]');
+      assert.ok(el);
+      assert.ok(!el.value.includes('% local unsaved'), 'stale local source was not replaced on load latest');
+      assert.ok(el.value.includes('【远程改稿】'), 'reloaded source lacks the remote edit');
+    }, { timeout: 20000 });
+    const reloadedEditor = document.querySelector('textarea[aria-label="LaTeX 源码编辑器"]');
+    console.log('TEST: source conflict resolved and reloaded');
+
+    fireEvent.change(reloadedEditor, { target: { value: `${reloadedEditor.value}\n% dsh-ui-smoke\n` } });
     fireEvent.click(screen.getByRole('button', { name: '保存并编译' }));
     await waitFor(() => assert.equal(store.readState().sourceMode, 'forked'), { timeout: 20000 });
     console.log('TEST: source forked');

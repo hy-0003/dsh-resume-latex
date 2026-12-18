@@ -70,12 +70,12 @@ dsh plugin --profile desktop add "C:\完整路径\dsh-resume-latex"
 |---|---|
 | `resume_latex_get` | 读取当前简历 JSON、版本、当前模板与模式 |
 | `resume_latex_list_templates` | 列出可用模板 |
-| `resume_latex_set` | 用修改后的完整简历 JSON 替换（先读再写，可带 `expectedRev` 防覆盖）；保存后自动编译 |
-| `resume_latex_set_template` | 切换模板（会归档手改源码并重新生成），自动编译 |
+| `resume_latex_set` | 用修改后的完整简历 JSON 替换（先读再写，`expectedRev` 必填）；保存后自动编译 |
+| `resume_latex_set_template` | 切换模板（会归档手改源码并重新生成；`expectedRev` 必填），自动编译 |
 | `resume_latex_compile` | 只编译当前状态，返回页数、耗时、导出路径或错误行 |
 | `resume_latex_get_source` | 读取当前完整 LaTeX 源码 |
-| `resume_latex_set_source` | 把手改源码保存为独立版本并编译 |
-| `resume_latex_reset_source` | 放弃独立源码，恢复模板生成并编译 |
+| `resume_latex_set_source` | 把手改源码保存为独立版本并编译（`expectedRev` 必填） |
+| `resume_latex_reset_source` | 放弃独立源码，恢复模板生成并编译（`expectedRev` 必填） |
 
 工具返回 JSON 文本；编译失败会返回 `error`、`errorLines` 和日志尾部，便于 Agent 自己修。
 
@@ -86,6 +86,7 @@ dsh plugin --profile desktop add "C:\完整路径\dsh-resume-latex"
 ```
 resume.json            结构化简历数据（表单和 DSH 工具的共同源头）
 state.json             rev 版本号、当前模板、源码模式、上次编译结果
+resume.pdf             最近一次成功编译的稳定副本（预览与导出读取它，编译期间不会被删）
 fork.tex               手改的独立 LaTeX 源码（存在且 sourceMode=forked 时使用）
 builds\current\        编译工作目录：main.tex、main.log、main.pdf
 exports\               导出的 PDF：<姓名>-简历.pdf
@@ -110,13 +111,16 @@ archives\              被恢复/切换模板时归档的独立源码 fork-时�
 ## 常见问题
 
 **编译失败「没有找到本机 XeLaTeX」**
-→ 安装 TeX Live / MiKTeX / TinyTeX 后有 `xelatex` 在 PATH，或设置 `DSH_RESUME_XELATEX`；重开面板会刷新状态。
+→ 安装 TeX Live / MiKTeX / TinyTeX 后有 `xelatex` 在 PATH，或设置 `DSH_RESUME_XELATEX`；然后点右上角「重新编译」（面板每次读取状态都会重新探测，但不会自己替你再点一次编译）。
 
 **编译失败、报某行 Undefined control sequence**
 → 切到「LaTeX 源码」看完整日志；一般是手改源码写错命令或用了未安装的宏包。把错误行改掉，或点「恢复模板生成源码」。表单模式下如果某段文字里有孤立的 `\`、`{`、`}` 等符号也会被转义，通常没问题；若仍失败请把日志尾部和内容发我。
 
 **在面板有没保存的修改时，我又让 DSH 改了简历**
-→ 顶部会出现冲突提示。先复制需要保留的文字，再点「载入最新版本」。面板不会悄悄覆盖任何一边。
+→ 顶部会出现冲突提示（表单修改和源码修改都算）。先复制需要保留的文字，再点「载入最新版本」。Agent 工具现在必须带 `expectedRev` 才能写入，版本对不上会被拒绝并返回最新状态，所以不会悄悄覆盖另一边的已保存内容；但「载入最新」会丢弃你本地未保存的文字，请先复制。
+
+**点了保存但页面正在编译 / 切到别的侧栏页**
+→ PDF 编译时，旧的成功 PDF 仍保留可查看/可导出（右上角会标注「编译中」）。表单内容 0.65 秒防抖保存，切回页面时如需立即落盘可等到「已保存」；源码修改不自动保存，离开「LaTeX 源码」页前请点「保存并编译」，或确认离开时的提示。
 
 **为什么中文没有缺字方框？**
 → 模板用 `ctex` + Fandol 字体（`fontset=fandol`），随 TeX Live 一起安装，跨机器不依赖 Windows 的宋体/黑体；但也因此请使用完整 TeX Live 或带 ctex/Fandol 的 MiKTeX。

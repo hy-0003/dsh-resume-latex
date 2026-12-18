@@ -8,6 +8,7 @@ import { normalizeResume, createEmptyResume, createSection, sectionHasContent, r
 import { latexEscape, latexInline, latexBlock, webLink, renderResumeTex } from '../lib/latex.js';
 import { ResumeStore } from '../lib/store.js';
 import { listTemplates, renderTemplate, templatePreviewPath, SAMPLE_RESUME_PATH } from '../lib/templates.js';
+import { apiPath } from '../client/src/api.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sample = JSON.parse(fs.readFileSync(SAMPLE_RESUME_PATH, 'utf8'));
@@ -72,6 +73,20 @@ test('all bundled templates render the sample and have previews', () => {
     assert.ok(!tex.includes('<%'), `unprocessed tag in ${t.id}`);
     assert.ok(!tex.includes('\\textbackslash{}textbf'), `double-escaped markup in ${t.id}`);
     assert.ok(tex.includes('\\textbf{性能优化}'), `markup missing in ${t.id}`);
+  }
+});
+
+test('apiPath keeps query strings for pdf/pdfRev, preview ids and download flags', () => {
+  const previous = globalThis.document;
+  globalThis.document = { baseURI: 'http://127.0.0.1:62920/' };
+  try {
+    assert.equal(apiPath('/overview'), '/dsh-resume-latex/api/overview');
+    assert.equal(apiPath('/pdf?v=12'), '/dsh-resume-latex/api/pdf?v=12');
+    assert.equal(apiPath('/pdf?download=1&v=12'), '/dsh-resume-latex/api/pdf?download=1&v=12');
+    assert.equal(apiPath('/template-preview?id=jade-minimal&v=1.0.0'), '/dsh-resume-latex/api/template-preview?id=jade-minimal&v=1.0.0');
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
   }
 });
 

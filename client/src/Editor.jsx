@@ -154,9 +154,9 @@ function HighlightRow({ value, onChange, onRemove, onUp, onDown, canUp, canDown 
       <div className="rl-hl-tools">
         <button type="button" className="rl-toolbtn rl-toolbtn-bold" title="把选中的文字加粗（**文字**）" onMouseDown={preventMouseDownBlur} onClick={wrapBold}>B</button>
         <button type="button" className="rl-toolbtn" title="给选中的文字加链接（[文字](https://…)）" onMouseDown={preventMouseDownBlur} onClick={wrapLink}>链接</button>
-        <button type="button" className="rl-toolbtn" title="上移这个要点" disabled={!canUp} onClick={onUp}>↑</button>
-        <button type="button" className="rl-toolbtn" title="下移这个要点" disabled={!canDown} onClick={onDown}>↓</button>
-        <button type="button" className="rl-toolbtn rl-toolbtn-danger" title="删除这个要点" onClick={onRemove}>×</button>
+        <button type="button" className="rl-toolbtn" title="上移这个要点" disabled={!canUp} onClick={(e) => { e.currentTarget.blur(); onUp(); }}>↑</button>
+        <button type="button" className="rl-toolbtn" title="下移这个要点" disabled={!canDown} onClick={(e) => { e.currentTarget.blur(); onDown(); }}>↓</button>
+        <button type="button" className="rl-toolbtn rl-toolbtn-danger" title="删除这个要点" onClick={(e) => { e.currentTarget.blur(); onRemove(); }}>×</button>
       </div>
     </div>
   );
@@ -198,8 +198,8 @@ function ItemEditor({ section, sectionIndex, itemIndex, item, totalItems, change
       <div className="rl-item-head">
         <span className="rl-item-index">条目 {itemIndex + 1}</span>
         <div className="rl-item-tools">
-          <button type="button" className="rl-toolbtn" title="上移这个条目" disabled={itemIndex === 0} onClick={() => moveItem(-1)}>↑</button>
-          <button type="button" className="rl-toolbtn" title="下移这个条目" disabled={itemIndex === totalItems - 1} onClick={() => moveItem(1)}>↓</button>
+          <button type="button" className="rl-toolbtn" title="上移这个条目" disabled={itemIndex === 0} onClick={(e) => { e.currentTarget.blur(); moveItem(-1); }}>↑</button>
+          <button type="button" className="rl-toolbtn" title="下移这个条目" disabled={itemIndex === totalItems - 1} onClick={(e) => { e.currentTarget.blur(); moveItem(1); }}>↓</button>
           <button type="button" className="rl-toolbtn rl-toolbtn-danger" onClick={removeItem}>删除条目</button>
         </div>
       </div>

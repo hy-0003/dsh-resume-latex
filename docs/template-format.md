@@ -72,7 +72,7 @@ templates/<template-id>/
 | `custom` | — | `title` `subtitle` `location` `start` `end` | 有 |
 
 - 所有字段都是字符串；缺失/空字符串表示未填，模板应优雅地跳过空项。
-- 条目字段与要点都是**纯文本 + 行内标记**（见下）。不要假设里面有 HTML 或 LaTeX。
+- 条目字段与要点都是**纯文本**。不要假设里面有 HTML 或 LaTeX。要点（以及简介、技能内容这些模板里调用了 `inline()`/`block()` 的长文字）支持下面的行内标记；公司、学校、职位、项目名等结构化短字段由模板用 `esc()` 输出，按纯文本处理。
 - 要点 `highlights` 是字符串数组，支持：`**加粗**`、`[显示文字](https://example.com)`。其它 Markdown（标题、列表、代码）不支持。
 - 模板只需负责排版：不要依赖 `sections` 中出现特定顺序；但可以像 `navy-sidebar` 那样按 `type` 选择把 skills/awards 放侧栏。
 - 数据模型的代码定义在 `shared/schema.js`，新字段要先改那里，并在表单、模板、文档里一起加。

@@ -49,7 +49,8 @@ var API = "/dsh-resume-latex/api";
 function apiPath(path) {
   const relative = `${API}${path}`.replace(/^\/+/, "");
   if (typeof document === "undefined") return `/${relative}`;
-  return new URL(relative, document.baseURI).pathname;
+  const url = new URL(relative, document.baseURI);
+  return `${url.pathname}${url.search}`;
 }
 async function parse(response) {
   const text = await response.text();
@@ -409,9 +410,18 @@ function HighlightRow({ value, onChange, onRemove, onUp, onDown, canUp, canDown 
     /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "rl-hl-tools", children: [
       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn rl-toolbtn-bold", title: "把选中的文字加粗（**文字**）", onMouseDown: preventMouseDownBlur, onClick: wrapBold, children: "B" }),
       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn", title: "给选中的文字加链接（[文字](https://…)）", onMouseDown: preventMouseDownBlur, onClick: wrapLink, children: "链接" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn", title: "上移这个要点", disabled: !canUp, onClick: onUp, children: "↑" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn", title: "下移这个要点", disabled: !canDown, onClick: onDown, children: "↓" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn rl-toolbtn-danger", title: "删除这个要点", onClick: onRemove, children: "×" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn", title: "上移这个要点", disabled: !canUp, onClick: (e) => {
+        e.currentTarget.blur();
+        onUp();
+      }, children: "↑" }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn", title: "下移这个要点", disabled: !canDown, onClick: (e) => {
+        e.currentTarget.blur();
+        onDown();
+      }, children: "↓" }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn rl-toolbtn-danger", title: "删除这个要点", onClick: (e) => {
+        e.currentTarget.blur();
+        onRemove();
+      }, children: "×" })
     ] })
   ] });
 }
@@ -451,8 +461,14 @@ function ItemEditor({ section, sectionIndex, itemIndex, item, totalItems, change
         itemIndex + 1
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "rl-item-tools", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn", title: "上移这个条目", disabled: itemIndex === 0, onClick: () => moveItem(-1), children: "↑" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn", title: "下移这个条目", disabled: itemIndex === totalItems - 1, onClick: () => moveItem(1), children: "↓" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn", title: "上移这个条目", disabled: itemIndex === 0, onClick: (e) => {
+          e.currentTarget.blur();
+          moveItem(-1);
+        }, children: "↑" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn", title: "下移这个条目", disabled: itemIndex === totalItems - 1, onClick: (e) => {
+          e.currentTarget.blur();
+          moveItem(1);
+        }, children: "↓" }),
         /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "rl-toolbtn rl-toolbtn-danger", onClick: removeItem, children: "删除条目" })
       ] })
     ] }),
@@ -946,6 +962,7 @@ function ResumeApp() {
   const [loadError, setLoadError] = (0, import_react6.useState)("");
   const [saving, setSaving] = (0, import_react6.useState)("saved");
   const [compiling, setCompiling] = (0, import_react6.useState)(false);
+  const [compileError, setCompileError] = (0, import_react6.useState)("");
   const [error, setError] = (0, import_react6.useState)("");
   const [notice, setNotice] = (0, import_react6.useState)("");
   const [conflict, setConflict] = (0, import_react6.useState)(null);
@@ -964,6 +981,7 @@ function ResumeApp() {
   const viewRef = (0, import_react6.useRef)("edit");
   const sourceRef = (0, import_react6.useRef)("");
   const sourceDirtyRef = (0, import_react6.useRef)(false);
+  const sourceBaseRevRef = (0, import_react6.useRef)(0);
   const noticeTimerRef = (0, import_react6.useRef)(null);
   function showNotice(text) {
     setNotice(text);
@@ -997,8 +1015,6 @@ function ResumeApp() {
         revRef.current = o.rev;
         setOverview(o);
         if (draftRef.current === snapshot) {
-          draftRef.current = o.resume;
-          setDraft(o.resume);
           dirtyRef.current = false;
           setSaving("saved");
         } else {
@@ -1065,15 +1081,26 @@ function ResumeApp() {
       return;
     }
     compileBusyRef.current = true;
+    setCompileError("");
     setCompiling(true);
     try {
       const res = await apiSend("POST", "/compile", {});
+      if (!res || !res.overview) {
+        setCompileError(res?.error || "编译请求失败。");
+        return;
+      }
+      setCompileError("");
       if (res && res.overview) {
         const o = res.overview;
         overviewRef.current = o;
         if (o.rev !== revRef.current) {
-          if (!dirtyRef.current && !savingRef.current && !blockedRef.current) acceptOverview(o);
-          else {
+          const sourceHasEdits = viewRef.current === "source" && sourceDirtyRef.current;
+          if (savingRef.current) {
+          } else if (!dirtyRef.current && !blockedRef.current && !sourceHasEdits) {
+            acceptOverview(o);
+            if (viewRef.current === "source" && !sourceDirtyRef.current) void loadSource();
+          } else {
+            blockedRef.current = true;
             setOverview(o);
             setConflict(o);
           }
@@ -1082,7 +1109,7 @@ function ResumeApp() {
         }
       }
     } catch (e) {
-      setError(`编译请求失败：${errorText(e)}`);
+      setCompileError(errorText(e));
     } finally {
       compileBusyRef.current = false;
       setCompiling(false);
@@ -1101,6 +1128,7 @@ function ResumeApp() {
       if (res.ok) {
         sourceRef.current = res.tex;
         setSource(res.tex);
+        sourceBaseRevRef.current = res.rev;
         sourceDirtyRef.current = false;
         setSourceDirty(false);
       } else {
@@ -1112,17 +1140,32 @@ function ResumeApp() {
       setSourceLoading(false);
     }
   }
-  function navigate(next) {
+  async function navigate(next) {
     if (next === viewRef.current) {
       if (next === "source" && !sourceDirtyRef.current) void loadSource();
       return;
     }
     if (viewRef.current === "source" && sourceDirtyRef.current && next !== "source") {
       if (!window.confirm("LaTeX 源码还有未保存的修改，离开会丢失。确定离开吗？")) return;
+      sourceDirtyRef.current = false;
+      setSourceDirty(false);
+    }
+    if (next === "source") {
+      sourceRef.current = "";
+      setSource("");
+      sourceDirtyRef.current = false;
+      setSourceDirty(false);
+      viewRef.current = next;
+      setView(next);
+      if (dirtyRef.current) {
+        const ready = await ensureSaved();
+        if (!ready) return;
+      }
+      await loadSource();
+      return;
     }
     viewRef.current = next;
     setView(next);
-    if (next === "source") void loadSource();
   }
   function changeSource(value) {
     sourceRef.current = value;
@@ -1135,19 +1178,33 @@ function ResumeApp() {
     await loadSource();
   }
   async function saveSource() {
-    if (savingRef.current) return;
+    if (savingRef.current) {
+      showNotice("正在保存，请稍候再试。");
+      return;
+    }
     if (!sourceRef.current.trim()) {
       setError("LaTeX 源码不能为空。");
+      return;
+    }
+    const ready = await ensureSaved();
+    if (!ready) {
+      setError("请先处理未保存的修改或版本冲突，再保存源码。");
+      return;
+    }
+    if (sourceBaseRevRef.current !== revRef.current) {
+      setConflict(overviewRef.current);
+      showNotice("源码载入后简历已更新，请先重新载入源码。");
       return;
     }
     savingRef.current = true;
     setSaving("saving");
     try {
-      const res = await apiSend("POST", "/tex", { tex: sourceRef.current, expectedRev: revRef.current });
+      const res = await apiSend("POST", "/tex", { tex: sourceRef.current, expectedRev: sourceBaseRevRef.current });
       if (res.ok) {
         const o = res.overview;
         overviewRef.current = o;
         revRef.current = o.rev;
+        sourceBaseRevRef.current = o.rev;
         draftRef.current = o.resume;
         dirtyRef.current = false;
         blockedRef.current = false;
@@ -1155,6 +1212,7 @@ function ResumeApp() {
         setDraft(o.resume);
         setConflict(null);
         setSaving("saved");
+        setCompileError("");
         sourceDirtyRef.current = false;
         setSourceDirty(false);
         showNotice("已保存为独立 LaTeX 源码版本，正在编译…");
@@ -1308,8 +1366,15 @@ function ResumeApp() {
         const o = res.overview;
         overviewRef.current = o;
         if (o.rev !== revRef.current) {
-          if (!dirtyRef.current && !savingRef.current && !blockedRef.current) acceptOverview(o);
-          else {
+          if (savingRef.current) {
+            return;
+          }
+          const sourceHasEdits = viewRef.current === "source" && sourceDirtyRef.current;
+          if (!dirtyRef.current && !savingRef.current && !blockedRef.current && !sourceHasEdits) {
+            acceptOverview(o);
+            if (viewRef.current === "source") void loadSource();
+          } else {
+            blockedRef.current = true;
             setOverview(o);
             setConflict(o);
           }
@@ -1320,16 +1385,23 @@ function ResumeApp() {
       }
     };
     const timer = setInterval(tick, 1500);
-    const onWake = () => {
-      if (document.visibilityState !== "hidden") void tick();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        if (dirtyRef.current && !savingRef.current && !blockedRef.current) {
+          clearTimeout(saveTimerRef.current);
+          void flushSave();
+        }
+      } else {
+        void tick();
+      }
     };
-    document.addEventListener("visibilitychange", onWake);
-    window.addEventListener("focus", onWake);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onVisibility);
     return () => {
       stopped = true;
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", onWake);
-      window.removeEventListener("focus", onWake);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onVisibility);
     };
   }, []);
   (0, import_react6.useEffect)(() => {
@@ -1340,9 +1412,20 @@ function ResumeApp() {
     }, 300);
     return () => clearTimeout(timer);
   }, [overview?.rev, overview?.lastCompile?.atRev, overview?.sourceMode]);
-  (0, import_react6.useEffect)(() => () => {
-    clearTimeout(saveTimerRef.current);
-    clearTimeout(noticeTimerRef.current);
+  (0, import_react6.useEffect)(() => {
+    const beforeUnload = (event) => {
+      if (dirtyRef.current || sourceDirtyRef.current) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      clearTimeout(saveTimerRef.current);
+      clearTimeout(noticeTimerRef.current);
+      if (dirtyRef.current && !savingRef.current && !blockedRef.current) void flushSave();
+    };
   }, []);
   if (loadError) {
     return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "rl-root", children: [
@@ -1362,10 +1445,13 @@ function ResumeApp() {
   const activeTemplate = overview.templates.find((t) => t.id === overview.activeTemplateId);
   const lc = overview.lastCompile;
   const needsCompile = overviewNeedsCompile(overview);
+  const compileBlocked = Boolean(compileError) && needsCompile;
+  const busyForPreview = needsCompile && !compileBlocked;
   const pdfSrc = lc && lc.ok ? apiPath(`/pdf?v=${encodeURIComponent(String(lc.pdfRev ?? ""))}`) : null;
   const pdfDownload = lc && lc.ok ? apiPath(`/pdf?download=1&v=${encodeURIComponent(String(lc.pdfRev ?? ""))}`) : null;
   let compileLabel = "";
-  if (compiling || needsCompile) compileLabel = "编译中…";
+  if (compileBlocked) compileLabel = "编译请求失败";
+  else if (compiling || needsCompile) compileLabel = "编译中…";
   else if (!lc) compileLabel = "未编译";
   else if (lc.ok) compileLabel = `PDF 已更新 · ${lc.pages == null ? "–" : lc.pages} 页`;
   else compileLabel = "编译失败";
@@ -1427,13 +1513,54 @@ function ResumeApp() {
           saveLabel
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "rl-status", title: "XeLaTeX 的编译状态", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: lc && lc.ok === false && !needsCompile ? "rl-dot rl-dot-error" : compiling || needsCompile ? "rl-dot rl-dot-busy" : "rl-dot rl-dot-ok" }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: compileBlocked || lc && lc.ok === false && !needsCompile ? "rl-dot rl-dot-error" : compiling || needsCompile ? "rl-dot rl-dot-busy" : "rl-dot rl-dot-ok" }),
           compileLabel
         ] }),
-        pdfDownload ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("a", { className: "rl-btn rl-btn-primary", href: pdfDownload, download: true, children: "导出 PDF" }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "rl-btn rl-btn-primary", disabled: true, children: "导出 PDF" })
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+          "button",
+          {
+            type: "button",
+            className: "rl-btn",
+            disabled: compiling,
+            title: "用当前内容重新编译 PDF（安装好 XeLaTeX 后也点这里）",
+            onClick: () => {
+              setCompileError("");
+              setError("");
+              void runCompile();
+            },
+            children: "重新编译"
+          }
+        ),
+        pdfDownload ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+          "a",
+          {
+            className: "rl-btn rl-btn-primary",
+            href: pdfDownload,
+            download: true,
+            title: needsCompile ? "正在编译：导出的是上一版 PDF" : "导出当前 PDF",
+            children: "导出 PDF"
+          }
+        ) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "rl-btn rl-btn-primary", disabled: true, children: "导出 PDF" })
       ] })
     ] }),
-    overview.engine && overview.engine.available === false ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "rl-banner rl-banner-warn", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: "没有找到本机 XeLaTeX，暂时无法编译 PDF。请安装 TeX Live / MiKTeX / TinyTeX，或设置环境变量 DSH_RESUME_XELATEX。" }) }) : null,
+    overview.engine && overview.engine.available === false ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "rl-banner rl-banner-warn", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: "没有找到本机 XeLaTeX，暂时无法编译 PDF。请安装 TeX Live / MiKTeX / TinyTeX，或设置环境变量 DSH_RESUME_XELATEX。" }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "rl-btn", onClick: () => {
+        setCompileError("");
+        void runCompile();
+      }, children: "重新检测并编译" })
+    ] }) : null,
+    compileBlocked ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "rl-banner rl-banner-error", role: "alert", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { children: [
+        "编译请求失败：",
+        compileError
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "rl-btn", onClick: () => {
+        setCompileError("");
+        setError("");
+        void runCompile();
+      }, children: "重试编译" })
+    ] }) : null,
     error ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "rl-banner rl-banner-error", role: "alert", children: [
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: error }),
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "rl-banner-close", onClick: () => setError(""), children: "关闭" })
@@ -1452,7 +1579,7 @@ function ResumeApp() {
           changeDraft,
           pdfSrc,
           compiling,
-          needsCompile,
+          needsCompile: busyForPreview,
           onGoSource: () => navigate("source"),
           onResetSource: resetSource,
           onLoadSample: () => resetResume("sample"),
@@ -1477,7 +1604,7 @@ function ResumeApp() {
           sourceDirty,
           sourceLoading,
           compiling,
-          needsCompile,
+          needsCompile: busyForPreview,
           pdfSrc,
           onChangeSource: changeSource,
           onSave: saveSource,

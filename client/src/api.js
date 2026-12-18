@@ -6,8 +6,10 @@ export function apiPath(path) {
   const relative = `${API}${path}`.replace(/^\/+/, '');
   if (typeof document === 'undefined') return `/${relative}`;
   // Same base-relative rule the market uses: safe for root mounts and the
-  // Desktop dsh-app:// page, since the UI uses no path routing.
-  return new URL(relative, document.baseURI).pathname;
+  // Desktop dsh-app:// page, since the UI uses no path routing. Keep the query
+  // string: pdf?v=…, template-preview?id=… and download=1 depend on it.
+  const url = new URL(relative, document.baseURI);
+  return `${url.pathname}${url.search}`;
 }
 
 async function parse(response) {

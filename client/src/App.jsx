@@ -19,6 +19,7 @@ export function ResumeApp() {
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState('saved');
   const [compiling, setCompiling] = useState(false);
+  const [compileError, setCompileError] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [conflict, setConflict] = useState(null);
@@ -38,6 +39,7 @@ export function ResumeApp() {
   const viewRef = useRef('edit');
   const sourceRef = useRef('');
   const sourceDirtyRef = useRef(false);
+  const sourceBaseRevRef = useRef(0);
   const noticeTimerRef = useRef(null);
 
   function showNotice(text) {
@@ -74,8 +76,9 @@ export function ResumeApp() {
         revRef.current = o.rev;
         setOverview(o);
         if (draftRef.current === snapshot) {
-          draftRef.current = o.resume;
-          setDraft(o.resume);
+          // Keep the locally typed text as-is (including a just-typed trailing
+          // space). The server normalized its copy; replacing the controlled
+          // draft here would move the caret and glue words together.
           dirtyRef.current = false;
           setSaving('saved');
         } else {
@@ -142,15 +145,28 @@ export function ResumeApp() {
       return;
     }
     compileBusyRef.current = true;
+    setCompileError('');
     setCompiling(true);
     try {
       const res = await apiSend('POST', '/compile', {});
+      if (!res || !res.overview) {
+        setCompileError(res?.error || '编译请求失败。');
+        return;
+      }
+      setCompileError('');
       if (res && res.overview) {
         const o = res.overview;
         overviewRef.current = o;
         if (o.rev !== revRef.current) {
-          if (!dirtyRef.current && !savingRef.current && !blockedRef.current) acceptOverview(o);
+          const sourceHasEdits = viewRef.current === 'source' && sourceDirtyRef.current;
+          if (savingRef.current) {
+            // Our own save is in flight; its response will reconcile the revision.
+          } else if (!dirtyRef.current && !blockedRef.current && !sourceHasEdits) {
+            acceptOverview(o);
+            if (viewRef.current === 'source' && !sourceDirtyRef.current) void loadSource();
+          }
           else {
+            blockedRef.current = true;
             setOverview(o);
             setConflict(o);
           }
@@ -159,7 +175,7 @@ export function ResumeApp() {
         }
       }
     } catch (e) {
-      setError(`编译请求失败：${errorText(e)}`);
+      setCompileError(errorText(e));
     } finally {
       compileBusyRef.current = false;
       setCompiling(false);
@@ -177,6 +193,7 @@ export function ResumeApp() {
       if (res.ok) {
         sourceRef.current = res.tex;
         setSource(res.tex);
+        sourceBaseRevRef.current = res.rev;
         sourceDirtyRef.current = false;
         setSourceDirty(false);
       } else {
@@ -189,17 +206,34 @@ export function ResumeApp() {
     }
   }
 
-  function navigate(next) {
+  async function navigate(next) {
     if (next === viewRef.current) {
       if (next === 'source' && !sourceDirtyRef.current) void loadSource();
       return;
     }
     if (viewRef.current === 'source' && sourceDirtyRef.current && next !== 'source') {
       if (!window.confirm('LaTeX 源码还有未保存的修改，离开会丢失。确定离开吗？')) return;
+      sourceDirtyRef.current = false;
+      setSourceDirty(false);
+    }
+    if (next === 'source') {
+      // Make sure pending form edits are committed before reading the
+      // generated source, otherwise the source would be based on stale data.
+      sourceRef.current = '';
+      setSource('');
+      sourceDirtyRef.current = false;
+      setSourceDirty(false);
+      viewRef.current = next;
+      setView(next);
+      if (dirtyRef.current) {
+        const ready = await ensureSaved();
+        if (!ready) return;
+      }
+      await loadSource();
+      return;
     }
     viewRef.current = next;
     setView(next);
-    if (next === 'source') void loadSource();
   }
 
   function changeSource(value) {
@@ -215,19 +249,33 @@ export function ResumeApp() {
   }
 
   async function saveSource() {
-    if (savingRef.current) return;
+    if (savingRef.current) {
+      showNotice('正在保存，请稍候再试。');
+      return;
+    }
     if (!sourceRef.current.trim()) {
       setError('LaTeX 源码不能为空。');
+      return;
+    }
+    const ready = await ensureSaved();
+    if (!ready) {
+      setError('请先处理未保存的修改或版本冲突，再保存源码。');
+      return;
+    }
+    if (sourceBaseRevRef.current !== revRef.current) {
+      setConflict(overviewRef.current);
+      showNotice('源码载入后简历已更新，请先重新载入源码。');
       return;
     }
     savingRef.current = true;
     setSaving('saving');
     try {
-      const res = await apiSend('POST', '/tex', { tex: sourceRef.current, expectedRev: revRef.current });
+      const res = await apiSend('POST', '/tex', { tex: sourceRef.current, expectedRev: sourceBaseRevRef.current });
       if (res.ok) {
         const o = res.overview;
         overviewRef.current = o;
         revRef.current = o.rev;
+        sourceBaseRevRef.current = o.rev;
         draftRef.current = o.resume;
         dirtyRef.current = false;
         blockedRef.current = false;
@@ -235,6 +283,7 @@ export function ResumeApp() {
         setDraft(o.resume);
         setConflict(null);
         setSaving('saved');
+        setCompileError('');
         sourceDirtyRef.current = false;
         setSourceDirty(false);
         showNotice('已保存为独立 LaTeX 源码版本，正在编译…');
@@ -397,8 +446,18 @@ export function ResumeApp() {
         const o = res.overview;
         overviewRef.current = o;
         if (o.rev !== revRef.current) {
-          if (!dirtyRef.current && !savingRef.current && !blockedRef.current) acceptOverview(o);
+          if (savingRef.current) {
+            // Our own save is in flight; ignore this stale poll and let the
+            // save response update the revision.
+            return;
+          }
+          const sourceHasEdits = viewRef.current === 'source' && sourceDirtyRef.current;
+          if (!dirtyRef.current && !savingRef.current && !blockedRef.current && !sourceHasEdits) {
+            acceptOverview(o);
+            if (viewRef.current === 'source') void loadSource();
+          }
           else {
+            blockedRef.current = true;
             setOverview(o);
             setConflict(o);
           }
@@ -410,14 +469,24 @@ export function ResumeApp() {
       }
     };
     const timer = setInterval(tick, 1500);
-    const onWake = () => { if (document.visibilityState !== 'hidden') void tick(); };
-    document.addEventListener('visibilitychange', onWake);
-    window.addEventListener('focus', onWake);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        // Try to persist the last typed characters before the page is hidden.
+        if (dirtyRef.current && !savingRef.current && !blockedRef.current) {
+          clearTimeout(saveTimerRef.current);
+          void flushSave();
+        }
+      } else {
+        void tick();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onVisibility);
     return () => {
       stopped = true;
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', onWake);
-      window.removeEventListener('focus', onWake);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onVisibility);
     };
   }, []);
 
@@ -430,10 +499,22 @@ export function ResumeApp() {
     return () => clearTimeout(timer);
   }, [overview?.rev, overview?.lastCompile?.atRev, overview?.sourceMode]);
 
-  // Clear pending timers on unmount.
-  useEffect(() => () => {
-    clearTimeout(saveTimerRef.current);
-    clearTimeout(noticeTimerRef.current);
+  // Warn on closing the page with unsaved data, and flush a pending debounce
+  // when the panel unmounts (for example after switching host panels).
+  useEffect(() => {
+    const beforeUnload = (event) => {
+      if (dirtyRef.current || sourceDirtyRef.current) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', beforeUnload);
+      clearTimeout(saveTimerRef.current);
+      clearTimeout(noticeTimerRef.current);
+      if (dirtyRef.current && !savingRef.current && !blockedRef.current) void flushSave();
+    };
   }, []);
 
   if (loadError) {
@@ -460,11 +541,14 @@ export function ResumeApp() {
   const activeTemplate = overview.templates.find((t) => t.id === overview.activeTemplateId);
   const lc = overview.lastCompile;
   const needsCompile = overviewNeedsCompile(overview);
+  const compileBlocked = Boolean(compileError) && needsCompile;
+  const busyForPreview = needsCompile && !compileBlocked;
   const pdfSrc = lc && lc.ok ? apiPath(`/pdf?v=${encodeURIComponent(String(lc.pdfRev ?? ''))}`) : null;
   const pdfDownload = lc && lc.ok ? apiPath(`/pdf?download=1&v=${encodeURIComponent(String(lc.pdfRev ?? ''))}`) : null;
 
   let compileLabel = '';
-  if (compiling || needsCompile) compileLabel = '编译中…';
+  if (compileBlocked) compileLabel = '编译请求失败';
+  else if (compiling || needsCompile) compileLabel = '编译中…';
   else if (!lc) compileLabel = '未编译';
   else if (lc.ok) compileLabel = `PDF 已更新 · ${lc.pages == null ? '–' : lc.pages} 页`;
   else compileLabel = '编译失败';
@@ -526,11 +610,25 @@ export function ResumeApp() {
             {saveLabel}
           </div>
           <div className="rl-status" title="XeLaTeX 的编译状态">
-            <span className={lc && lc.ok === false && !needsCompile ? 'rl-dot rl-dot-error' : (compiling || needsCompile ? 'rl-dot rl-dot-busy' : 'rl-dot rl-dot-ok')} />
+            <span className={compileBlocked || (lc && lc.ok === false && !needsCompile) ? 'rl-dot rl-dot-error' : (compiling || needsCompile ? 'rl-dot rl-dot-busy' : 'rl-dot rl-dot-ok')} />
             {compileLabel}
           </div>
+          <button
+            type="button"
+            className="rl-btn"
+            disabled={compiling}
+            title="用当前内容重新编译 PDF（安装好 XeLaTeX 后也点这里）"
+            onClick={() => { setCompileError(''); setError(''); void runCompile(); }}
+          >
+            重新编译
+          </button>
           {pdfDownload ? (
-            <a className="rl-btn rl-btn-primary" href={pdfDownload} download>
+            <a
+              className="rl-btn rl-btn-primary"
+              href={pdfDownload}
+              download
+              title={needsCompile ? '正在编译：导出的是上一版 PDF' : '导出当前 PDF'}
+            >
               导出 PDF
             </a>
           ) : (
@@ -542,6 +640,14 @@ export function ResumeApp() {
       {overview.engine && overview.engine.available === false ? (
         <div className="rl-banner rl-banner-warn">
           <span>没有找到本机 XeLaTeX，暂时无法编译 PDF。请安装 TeX Live / MiKTeX / TinyTeX，或设置环境变量 DSH_RESUME_XELATEX。</span>
+          <button type="button" className="rl-btn" onClick={() => { setCompileError(''); void runCompile(); }}>重新检测并编译</button>
+        </div>
+      ) : null}
+
+      {compileBlocked ? (
+        <div className="rl-banner rl-banner-error" role="alert">
+          <span>编译请求失败：{compileError}</span>
+          <button type="button" className="rl-btn" onClick={() => { setCompileError(''); setError(''); void runCompile(); }}>重试编译</button>
         </div>
       ) : null}
 
@@ -572,7 +678,7 @@ export function ResumeApp() {
             changeDraft={changeDraft}
             pdfSrc={pdfSrc}
             compiling={compiling}
-            needsCompile={needsCompile}
+            needsCompile={busyForPreview}
             onGoSource={() => navigate('source')}
             onResetSource={resetSource}
             onLoadSample={() => resetResume('sample')}
@@ -597,7 +703,7 @@ export function ResumeApp() {
             sourceDirty={sourceDirty}
             sourceLoading={sourceLoading}
             compiling={compiling}
-            needsCompile={needsCompile}
+            needsCompile={busyForPreview}
             pdfSrc={pdfSrc}
             onChangeSource={changeSource}
             onSave={saveSource}
