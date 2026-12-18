@@ -1190,3 +1190,120 @@
     grid-column: span 1 !important;
   }
 }
+
+/* ---------- AI assistant / memory tab ---------- */
+
+.rl-assistant {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1px 4px 28px 1px;
+}
+
+.rl-assist-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.rl-assist-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rl-recipe-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rl-recipe {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  border: 1px solid var(--rl-border);
+  background: var(--rl-bg);
+  color: var(--rl-text);
+  border-radius: 9px;
+  padding: 9px 11px;
+  cursor: pointer;
+}
+
+.rl-recipe:hover {
+  border-color: var(--rl-accent);
+}
+
+.rl-recipe-title {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.rl-recipe-desc {
+  font-size: 11px;
+  color: var(--rl-text2);
+  line-height: 1.5;
+}
+
+.rl-ask-input {
+  min-height: 74px;
+  margin-bottom: 9px;
+}
+
+.rl-ask-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 9px;
+}
+
+.rl-assist-note {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--rl-text2);
+}
+
+.rl-profile {
+  width: 100%;
+  min-height: 190px;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.rl-assist-list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--rl-text2);
+}
+
+.rl-assist-list li {
+  margin-bottom: 6px;
+}
+
+.rl-assist-list code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  color: var(--rl-text);
+  background: var(--rl-surface2);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.rl-assist-howto .rl-card-title {
+  margin-bottom: 2px;
+}
+
+@media (max-width: 1080px) {
+  .rl-assist-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

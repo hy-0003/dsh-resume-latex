@@ -148,6 +148,54 @@ test('store revision, conflict, template switching, fork reset and archives', ()
     assert.equal(blanked.overview.resume.sections.length, 0);
     const sampled = store.resetResume('sample');
     assert.ok(sampled.overview.resume.sections.length >= 5);
+
+    const prof = store.writeProfile('# 我的素材\n- 真实项目 A');
+    assert.equal(prof.ok, true);
+    assert.equal(prof.overview.profile, '# 我的素材\n- 真实项目 A');
+    assert.equal(store.overview().profile, '# 我的素材\n- 真实项目 A');
+    assert.equal(store.readProfile(), '# 我的素材\n- 真实项目 A');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('host plugin registers resume tools, profile memory and the DSH system prompt section', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-resume-latex-plugin-'));
+  try {
+    const { apply } = await import('../lib/plugin.js');
+    const tools = [];
+    const sections = [];
+    let capturedRoute = null;
+    const fakeCtx = {
+      effect(fn) { return fn(); },
+      logger: console,
+      tools: { register(tool) { tools.push(tool); return () => {}; } },
+      webServer: { register(route) { capturedRoute = route; return () => {}; } },
+      inject(deps, callback) {
+        if (deps.includes('systemPrompt')) {
+          callback({
+            effect(fn) { return fn(); },
+            systemPrompt: { section(section) { sections.push(section); return () => {}; } },
+          });
+        }
+      },
+    };
+    apply(fakeCtx, { dataDir: dir });
+    const names = tools.map((t) => t.name);
+    for (const name of ['resume_latex_get', 'resume_latex_set', 'resume_latex_set_profile', 'resume_latex_compile']) {
+      assert.ok(names.includes(name), `missing tool ${name}`);
+    }
+    const setProfile = tools.find((t) => t.name === 'resume_latex_set_profile');
+    const saved = JSON.parse(await setProfile.execute({ text: '- 真实经历：做过项目 A', mode: 'append' }));
+    assert.equal(saved.ok, true);
+    const get = tools.find((t) => t.name === 'resume_latex_get');
+    const got = JSON.parse(await get.execute({}));
+    assert.ok(got.profile.includes('真实经历：做过项目 A'));
+    assert.equal(sections.length, 1);
+    assert.equal(sections[0].name, 'plugin:dsh-resume-latex');
+    assert.ok(sections[0].text.includes('resume_latex_set_profile'));
+    assert.ok(sections[0].text.includes('我的素材'));
+    assert.equal(capturedRoute?.path, '/dsh-resume-latex/api');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

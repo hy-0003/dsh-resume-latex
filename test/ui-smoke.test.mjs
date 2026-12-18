@@ -83,6 +83,12 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     assert.equal(typeof client.apply, 'function');
 
     const registrations = {};
+    const sessionCalls = [];
+    const uiWorkspace = {
+      startSession(workspaceId, options) {
+        sessionCalls.push({ workspaceId, options });
+      },
+    };
     const slots = {
       inject(name, register) { register(); },
       register(options, component) {
@@ -91,7 +97,7 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
         return () => {};
       },
     };
-    client.apply({ slots });
+    client.apply({ slots, uiWorkspace });
     assert.ok(registrations['main:dsh-resume-latex']?.component);
     const sidebar = registrations['sidebar.panellist:dsh-resume-latex'];
     assert.ok(sidebar);
@@ -273,6 +279,37 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
       assert.equal(state.lastCompile.atRev, state.rev);
     }, { timeout: 90000 });
     console.log('TEST: all stages completed');
+
+    // AI assistant tab: a recipe opens the DSH conversation composer with a
+    // prefilled prompt that names the resume tools.
+    fireEvent.click(screen.getByRole('tab', { name: 'AI 助手' }));
+    await screen.findByRole('heading', { name: 'AI 助手' });
+    assert.ok(screen.getByRole('tab', { name: 'AI 助手' }));
+    fireEvent.click(screen.getByRole('button', { name: /从零帮我写一份简历/ }));
+    await waitFor(() => assert.equal(sessionCalls.length, 1));
+    assert.equal(sessionCalls[0].workspaceId, undefined);
+    assert.equal(sessionCalls[0].options.whenDraftExists, 'append');
+    assert.ok(sessionCalls[0].options.prompt.includes('resume_latex_get'));
+    assert.ok(sessionCalls[0].options.prompt.includes('一次只问我一个最关键的问题'));
+    console.log('TEST: AI recipe opens a prefilled DSH session');
+
+    // "我的素材" is saved to profile.md and comes back in the overview for the
+    // agent's resume_latex_get profile field.
+    const profileEl = document.querySelector('textarea.rl-profile');
+    assert.ok(profileEl, 'profile textarea missing');
+    fireEvent.change(profileEl, { target: { value: '- 求职方向：产品经理\n- 项目：真实项目A' } });
+    await waitFor(() => assert.ok(store.readProfile().includes('真实项目A')), { timeout: 15000 });
+    assert.ok(store.overview().profile.includes('真实项目A'));
+    console.log('TEST: profile memory saved');
+
+    const custom = document.querySelector('textarea.rl-ask-input');
+    assert.ok(custom, 'custom prompt textarea missing');
+    fireEvent.change(custom, { target: { value: '把实习第一条改短一点' } });
+    fireEvent.click(screen.getByRole('button', { name: '发给 DSH' }));
+    await waitFor(() => assert.equal(sessionCalls.length, 2));
+    assert.ok(sessionCalls[1].options.prompt.includes('把实习第一条改短一点'));
+    assert.ok(sessionCalls[1].options.prompt.includes('resume_latex_get'));
+    console.log('TEST: custom request prefilled into DSH');
   } finally {
     cleanup();
     server.close();

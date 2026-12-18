@@ -3,6 +3,7 @@ import { apiGet, apiSend, apiPath, errorText } from './api.js';
 import { EditView } from './Editor.jsx';
 import { Gallery } from './Gallery.jsx';
 import { SourceView } from './SourceView.jsx';
+import { AssistantView } from './AssistantView.jsx';
 import { ResumeMark } from './icons.jsx';
 import css from './styles.css';
 
@@ -15,7 +16,7 @@ function overviewNeedsCompile(o) {
   return !lc || lc.atRev !== o.rev;
 }
 
-export function ResumeApp() {
+export function ResumeApp({ aiBridge }) {
   const [overview, setOverview] = useState(null);
   const [draft, setDraft] = useState(null);
   const [view, setView] = useState('edit');
@@ -421,6 +422,25 @@ export function ResumeApp() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function askDSH(prompt) {
+    if (!aiBridge || typeof aiBridge.askDSH !== 'function') {
+      setError('当前环境没有可用的 DSH 对话服务。');
+      return false;
+    }
+    try {
+      aiBridge.askDSH(prompt);
+      return true;
+    } catch (e) {
+      setError(`打开 DSH 对话失败：${errorText(e)}`);
+      return false;
+    }
+  }
+
+  function applyProfileOverview(o) {
+    overviewRef.current = o;
+    setOverview(o);
+  }
+
   // Initial load.
   useEffect(() => {
     let cancelled = false;
@@ -605,6 +625,15 @@ export function ResumeApp() {
           <button
             type="button"
             role="tab"
+            aria-selected={view === 'ai'}
+            className={view === 'ai' ? 'rl-tab rl-tab-active' : 'rl-tab'}
+            onClick={() => navigate('ai')}
+          >
+            AI 助手
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={view === 'gallery'}
             className={view === 'gallery' ? 'rl-tab rl-tab-active' : 'rl-tab'}
             onClick={() => navigate('gallery')}
@@ -711,6 +740,15 @@ export function ResumeApp() {
             forked={overview.sourceMode === 'forked'}
             onUse={useTemplate}
             onBack={() => navigate('edit')}
+          />
+        ) : null}
+
+        {view === 'ai' ? (
+          <AssistantView
+            overview={overview}
+            onAsk={askDSH}
+            onProfileSaved={applyProfileOverview}
+            onGoEdit={() => navigate('edit')}
           />
         ) : null}
 
