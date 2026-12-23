@@ -15,6 +15,7 @@ import { JSDOM } from 'jsdom';
 import { ResumeStore } from '../lib/store.js';
 import { registerRoutes } from '../lib/routes.js';
 import { findXelatex } from '../lib/tex.js';
+import { listTemplates } from '../lib/templates.js';
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -129,7 +130,7 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     await screen.findByText('基本信息', {}, { timeout: 15000 });
     console.log('TEST: overview loaded');
     assert.ok(screen.getByDisplayValue('林知远'));
-    assert.ok(screen.getByText('墨蓝经典'));
+    assert.ok(screen.getByText('Atlas Serif'));
     assert.equal(document.querySelectorAll('[placeholder]').length, 0, 'form fields must not show placeholder hints');
 
     // Initial compile finishes automatically; the PDF iframe appears.
@@ -205,7 +206,7 @@ test('client bundle + host API: load, edit, switch template, source fork/reset',
     await screen.findByRole('heading', { name: '模板库' });
     assert.ok(screen.getByRole('button', { name: '双栏' }));
     const previewUrls = [...document.querySelectorAll('.rl-tcard-preview img')].map((img) => img.getAttribute('src'));
-    assert.equal(previewUrls.length, 5);
+    assert.equal(previewUrls.length, listTemplates().length);
     assert.ok(previewUrls.every((u) => u.includes('?id=') && u.includes('&v=')), `template preview URLs lost their ids: ${previewUrls[0]}`);
     const previewResponse = await globalThis.fetch(previewUrls[0]);
     assert.equal(previewResponse.status, 200);

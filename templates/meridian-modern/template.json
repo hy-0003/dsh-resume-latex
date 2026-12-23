@@ -1,0 +1,13 @@
+{
+  "id": "meridian-modern",
+  "name": "Meridian",
+  "description": "A compact sans-serif layout with a deep-slate header band and amber accents. Designed for software, product and technology roles.",
+  "tags": ["Single column", "Sans-serif", "Technology", "Modern"],
+  "accent": "#D97706",
+  "version": "1.0.0",
+  "author": "dsh-resume-latex",
+  "license": "MIT",
+  "paper": "A4",
+  "language": "en",
+  "order": 6
+}

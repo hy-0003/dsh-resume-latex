@@ -1,0 +1,99 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[UTF8,fontset=fandol]{ctex}
+\usepackage[a4paper,top=1.2cm,bottom=1.05cm,left=1.55cm,right=1.55cm]{geometry}
+\usepackage{xcolor}
+\usepackage{fontspec}
+\usepackage{fontawesome5}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{hyperref}
+\definecolor{meridianink}{HTML}{17212B}
+\definecolor{meridianaccent}{HTML}{D97706}
+\definecolor{meridianmuted}{HTML}{5E6A75}
+\definecolor{meridianline}{HTML}{D9E0E6}
+\definecolor{meridianpale}{HTML}{DCE4EA}
+\hypersetup{hidelinks,unicode}
+\setmainfont{TeX Gyre Heros}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedbottom
+\setlist[itemize]{leftmargin=1.25em,labelsep=0.55em,topsep=1.5pt,itemsep=0.7pt,parsep=0pt,partopsep=0pt,label={\textcolor{meridianaccent}{\raisebox{0.16ex}{\scriptsize\textbullet}}}}
+\newcommand{\cvsection}[1]{%
+  \Needspace{4\baselineskip}\par\vspace{8.5pt}%
+  \noindent{\color{meridianaccent}\rule[-0.16em]{1.5em}{2.4pt}}\hspace{0.55em}%
+  {\fontsize{10.5}{13}\selectfont\bfseries\color{meridianink}\addfontfeatures{LetterSpace=11}\MakeUppercase{#1}}\par
+  \vspace{3pt}%
+}
+\newcommand{\meridiansep}{\hspace{0.65em}{\color{meridianaccent}\small\textperiodcentered}\hspace{0.65em}}
+\newcommand{\metasep}{\hspace{0.5em}{\color{meridianline}\textperiodcentered}\hspace{0.5em}}
+\begin{document}
+\thispagestyle{empty}
+<% const contacts = []; %>
+<% if (has(basics.phone)) contacts.push('{\\color{meridianaccent}\\faMobile*}\\ ' + esc(basics.phone)); %>
+<% if (has(basics.email)) contacts.push('{\\color{meridianaccent}\\faEnvelope}\\ ' + mailLink(basics.email)); %>
+<% if (has(basics.location)) contacts.push('{\\color{meridianaccent}\\faMapMarker*}\\ ' + esc(basics.location)); %>
+<% if (has(basics.website)) contacts.push('{\\color{meridianaccent}\\faGlobe}\\ ' + webLink(basics.website)); %>
+<% if (has(basics.github)) contacts.push('{\\color{meridianaccent}\\faGithub}\\ ' + webLink(basics.github)); %>
+<% const cleanExtras = extras.filter(function(e){ return has(e.label) || has(e.value); }); %>
+\noindent\colorbox{meridianink}{%
+\begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}
+\vspace{3pt}
+\noindent{\fontsize{27}{30}\selectfont\bfseries\color{white} <%= esc(basics.name) %>}\par
+<% if (has(basics.headline)) { %>\vspace{1pt}{\color{meridianaccent}\bfseries\addfontfeatures{LetterSpace=8}\MakeUppercase{<%= esc(basics.headline) %>}}\par<% } %>
+<% if (contacts.length) { %>\vspace{4pt}{\small\color{meridianpale} <%- contacts.join('\\meridiansep{}') %>}\par<% } %>
+\vspace{2pt}
+\end{minipage}}
+\par\vspace{1.5pt}\noindent{\color{meridianaccent}\rule{\linewidth}{1.8pt}}\par
+<% if (cleanExtras.length) { %>\vspace{5pt}{\footnotesize\color{meridianmuted} <% cleanExtras.forEach(function(e, i) { %><% if (i) { %>\hspace{1.2em}<% } %><% if (has(e.label)) { %>{\bfseries <%= esc(e.label) %>}<% } %><% if (has(e.label) && has(e.value)) { %>:~<% } %><% if (has(e.value)) { %><%= esc(e.value) %><% } %><% }); %>}\par<% } %>
+<% sections.forEach(function(s) { %>
+\cvsection{<%= s.title %>}
+<% if (s.type === 'summary') { %>
+<%- block(s.text) %>
+<% } else if (s.type === 'education') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.school) || has(item.start) || has(item.end)) { %>{\bfseries\color{meridianink} <%= esc(item.school) %>}\hfill{\small\color{meridianmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.degree) || has(item.major) || has(item.location) || has(item.gpa)) { %>{\small\color{meridianmuted} <% if (has(item.degree)) { %><%= esc(item.degree) %><% } %><% if (has(item.degree) && has(item.major)) { %>\metasep{}<% } %><% if (has(item.major)) { %><%= esc(item.major) %><% } %><% if (has(item.location)) { %>\metasep{}<%= esc(item.location) %><% } %><% if (has(item.gpa)) { %>\metasep{}GPA: <%= esc(item.gpa) %><% } %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{2pt}
+<% }); %>
+<% } else if (s.type === 'experience') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.company) || has(item.role) || has(item.start) || has(item.end)) { %>{\bfseries\color{meridianink} <%= esc(item.company) %>}\hfill{\small\color{meridianmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.role) || has(item.location)) { %>{\bfseries\color{meridianaccent} <%= esc(item.role) %>}\hfill{\small\color{meridianmuted} <%= esc(item.location) %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{2pt}
+<% }); %>
+<% } else if (s.type === 'projects') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.name) || has(item.start) || has(item.end)) { %>{\bfseries\color{meridianink} <%= esc(item.name) %>}\hfill{\small\color{meridianmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.role) || has(item.link)) { %>{\bfseries\color{meridianaccent} <%= esc(item.role) %>}\hfill{\small\color{meridianmuted} <%- webLink(item.link) %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{2pt}
+<% }); %>
+<% } else if (s.type === 'skills') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.label) || has(item.value)) { %>{\bfseries\color{meridianaccent} <%= esc(item.label) %>}\hspace{0.7em}<% if (has(item.value)) { %><%- inline(item.value) %><% } %>\par\vspace{1.7pt}<% } %>
+<% }); %>
+<% } else if (s.type === 'awards') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.title) || has(item.date)) { %>{\bfseries\color{meridianink} <%= esc(item.title) %><% if (has(item.org)) { %>}\hspace{0.6em}{\small\color{meridianmuted} <%= esc(item.org) %><% } %>}\hfill{\small\color{meridianmuted} <%= esc(item.date) %>}\par<% } %>
+<% }); %>
+<% } else { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.title) || has(item.start) || has(item.end)) { %>{\bfseries\color{meridianink} <%= esc(item.title) %>}\hfill{\small\color{meridianmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.subtitle) || has(item.location)) { %>{\bfseries\color{meridianaccent} <%= esc(item.subtitle) %>}\hfill{\small\color{meridianmuted} <%= esc(item.location) %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{2pt}
+<% }); %>
+<% } %>
+<% }); %>
+\end{document}

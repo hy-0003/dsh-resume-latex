@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Jianmo · LaTeX resume workbench",
-    "description": "Jianmo: pick a Chinese XeLaTeX resume template, write with a form or the in-panel “DSH 执笔” chat, preview live and export PDF; LaTeX users can view, edit and recompile the source. Resume data and sources stay on this machine. Open “Jianmo” in the left sidebar."
+    "description": "Jianmo: a local-first XeLaTeX resume workbench for DSH. Pick from eight templates for industry and academic applications, edit structured content or ask the in-panel DSH chat to revise it, preview live and export PDF. Resume data and sources stay on this machine. Open “Jianmo” in the left sidebar."
   }
 }

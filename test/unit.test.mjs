@@ -7,12 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { normalizeResume, createEmptyResume, createSection, sectionHasContent, renderableSections, resumeFileStem } from '../shared/schema.js';
 import { latexEscape, latexInline, latexBlock, webLink, renderResumeTex } from '../lib/latex.js';
 import { ResumeStore } from '../lib/store.js';
-import { listTemplates, renderTemplate, templatePreviewPath, SAMPLE_RESUME_PATH } from '../lib/templates.js';
+import { listTemplates, renderTemplate, templatePreviewPath, SAMPLE_RESUME_PATH, SAMPLE_RESUME_EN_PATH } from '../lib/templates.js';
 import { apiPath } from '../client/src/api.js';
 import { parseModelReply, tryParseModelReply, chatWithModel } from '../lib/chat.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sample = JSON.parse(fs.readFileSync(SAMPLE_RESUME_PATH, 'utf8'));
+const sampleEn = JSON.parse(fs.readFileSync(SAMPLE_RESUME_EN_PATH, 'utf8'));
 
 test('resume schema normalizes and preserves order and highlights', () => {
   const normalized = normalizeResume(sample);
@@ -74,6 +75,24 @@ test('all bundled templates render the sample and have previews', () => {
     assert.ok(!tex.includes('<%'), `unprocessed tag in ${t.id}`);
     assert.ok(!tex.includes('\\textbackslash{}textbf'), `double-escaped markup in ${t.id}`);
     assert.ok(tex.includes('\\textbf{性能优化}'), `markup missing in ${t.id}`);
+  }
+});
+
+test('English-first templates render English content and preserve inline markup', () => {
+  const templates = listTemplates();
+  const englishIds = templates.filter((t) => t.language === 'en').map((t) => t.id).sort();
+  assert.deepEqual(englishIds, ['atlas-serif', 'meridian-modern', 'scholar-cv']);
+  for (const id of englishIds) {
+    const tex = renderTemplate(id, normalizeResume(sampleEn));
+    assert.ok(tex.includes('\\documentclass'), id);
+    assert.ok(tex.includes('Avery Lin'), id);
+    assert.ok(tex.includes('\\textbf{Performance:}'), id);
+    assert.ok(tex.includes('\\href{https://example.com/ui}{component library}'), id);
+    assert.ok(!tex.includes('<%'), `unprocessed tag in ${id}`);
+    // A minimal resume should still produce a valid document.
+    const minimal = renderTemplate(id, normalizeResume({ basics: { name: 'Solo Name' }, sections: [] }));
+    assert.ok(minimal.includes('Solo Name'), id);
+    assert.ok(minimal.includes('\\end{document}'), id);
   }
 });
 

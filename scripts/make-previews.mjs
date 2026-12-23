@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const execFileAsync = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { ResumeStore } = await import(pathToFileURL(path.join(root, 'lib', 'store.js')).href);
-const { listTemplates, templateDirPath } = await import(pathToFileURL(path.join(root, 'lib', 'templates.js')).href);
+const { listTemplates, templateDirPath, SAMPLE_RESUME_EN_PATH } = await import(pathToFileURL(path.join(root, 'lib', 'templates.js')).href);
 
 const only = process.argv.slice(2);
 const templates = listTemplates().filter((t) => only.length === 0 || only.includes(t.id));
@@ -28,7 +28,8 @@ const tempRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-resume-latex-prev
 try {
   for (const meta of templates) {
     const dataDir = path.join(tempRoot, meta.id);
-    const store = new ResumeStore({ dataDir });
+    const samplePath = String(meta.language || '').toLowerCase().startsWith('en') ? SAMPLE_RESUME_EN_PATH : undefined;
+    const store = new ResumeStore({ dataDir, samplePath });
     store.setTemplate(meta.id);
     const result = await store.compileCurrent();
     if (!result.ok) {

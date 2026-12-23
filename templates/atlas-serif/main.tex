@@ -1,0 +1,95 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[UTF8,fontset=fandol]{ctex}
+\usepackage[a4paper,top=1.1cm,bottom=0.9cm,left=1.65cm,right=1.65cm]{geometry}
+\usepackage{xcolor}
+\usepackage{fontspec}
+\usepackage{fontawesome5}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{hyperref}
+\definecolor{atlas}{HTML}{1F4A3A}
+\definecolor{atlasmuted}{HTML}{5B6761}
+\definecolor{atlaslight}{HTML}{A9BDB2}
+\definecolor{atlasrule}{HTML}{C9D6CF}
+\hypersetup{hidelinks,unicode}
+\setmainfont{TeX Gyre Pagella}
+\setsansfont{TeX Gyre Heros}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedbottom
+\setlist[itemize]{leftmargin=1.25em,labelsep=0.55em,topsep=1.5pt,itemsep=0.4pt,parsep=0pt,partopsep=0pt,label={\textcolor{atlas}{\scriptsize\textbullet}}}
+\newcommand{\cvsection}[1]{%
+  \Needspace{4\baselineskip}\par\vspace{7.2pt}%
+  \noindent{\color{atlas}\rule[-0.12em]{1.1em}{2pt}}\hspace{0.55em}%
+  {\fontsize{10.4}{12.5}\selectfont\bfseries\color{atlas}\addfontfeatures{LetterSpace=13}\MakeUppercase{#1}}\par
+  \vspace{2pt}\noindent{\color{atlasrule}\rule{\linewidth}{0.45pt}}\par
+  \vspace{3pt}%
+}
+\newcommand{\contactsep}{\hspace{0.7em}{\color{atlaslight}\small\textperiodcentered}\hspace{0.7em}}
+\newcommand{\metasep}{\hspace{0.45em}{\color{atlaslight}\textperiodcentered}\hspace{0.45em}}
+\begin{document}
+\thispagestyle{empty}
+<% const contacts = []; %>
+<% if (has(basics.phone)) contacts.push('\\textcolor{atlas}{\\faMobile*}\\ ' + esc(basics.phone)); %>
+<% if (has(basics.email)) contacts.push('\\textcolor{atlas}{\\faEnvelope}\\ ' + mailLink(basics.email)); %>
+<% if (has(basics.location)) contacts.push('\\textcolor{atlas}{\\faMapMarker*}\\ ' + esc(basics.location)); %>
+<% if (has(basics.website)) contacts.push('\\textcolor{atlas}{\\faGlobe}\\ ' + webLink(basics.website)); %>
+<% if (has(basics.github)) contacts.push('\\textcolor{atlas}{\\faGithub}\\ ' + webLink(basics.github)); %>
+<% const cleanExtras = extras.filter(function(e){ return has(e.label) || has(e.value); }); %>
+\noindent{\fontsize{29}{32}\selectfont\bfseries\color{atlas} <%= esc(basics.name) %>}\par
+<% if (has(basics.headline)) { %>\vspace{1pt}{\large\itshape\color{atlasmuted} <%= esc(basics.headline) %>}\par<% } %>
+<% if (contacts.length) { %>\vspace{5pt}{\small\color{atlasmuted} <%- contacts.join('\\contactsep{}') %>}\par<% } %>
+<% if (cleanExtras.length) { %>\vspace{3pt}{\footnotesize\color{atlasmuted} <% cleanExtras.forEach(function(e, i) { %><% if (i) { %>\hspace{1.2em}<% } %><% if (has(e.label)) { %>{\bfseries <%= esc(e.label) %>}<% } %><% if (has(e.label) && has(e.value)) { %>:~<% } %><% if (has(e.value)) { %><%= esc(e.value) %><% } %><% }); %>}\par<% } %>
+\vspace{5pt}\noindent{\color{atlas}\rule{\linewidth}{1.2pt}}\par
+<% sections.forEach(function(s) { %>
+\cvsection{<%= s.title %>}
+<% if (s.type === 'summary') { %>
+<%- block(s.text) %>
+<% } else if (s.type === 'education') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.school) || has(item.start) || has(item.end)) { %>{\bfseries\color{atlas} <%= esc(item.school) %>}\hfill{\small\color{atlasmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.degree) || has(item.major) || has(item.location) || has(item.gpa)) { %>{\small\color{atlasmuted} <% if (has(item.degree)) { %><%= esc(item.degree) %><% } %><% if (has(item.degree) && has(item.major)) { %>\metasep{}<% } %><% if (has(item.major)) { %><%= esc(item.major) %><% } %><% if (has(item.location)) { %>\metasep{}<%= esc(item.location) %><% } %><% if (has(item.gpa)) { %>\metasep{}GPA: <%= esc(item.gpa) %><% } %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{1.2pt}
+<% }); %>
+<% } else if (s.type === 'experience') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.company) || has(item.role) || has(item.start) || has(item.end)) { %>{\bfseries\color{atlas} <%= esc(item.company) %>}\hfill{\small\color{atlasmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.role) || has(item.location)) { %>{\itshape\color{atlas} <%= esc(item.role) %>}\hfill{\small\color{atlasmuted} <%= esc(item.location) %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{1.2pt}
+<% }); %>
+<% } else if (s.type === 'projects') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.name) || has(item.start) || has(item.end)) { %>{\bfseries\color{atlas} <%= esc(item.name) %>}\hfill{\small\color{atlasmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.role) || has(item.link)) { %>{\itshape\color{atlas} <%= esc(item.role) %>}\hfill{\small\color{atlasmuted} <%- webLink(item.link) %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{1.2pt}
+<% }); %>
+<% } else if (s.type === 'skills') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.label) || has(item.value)) { %>{\bfseries\color{atlas} <%= esc(item.label) %>}\hspace{0.7em}<% if (has(item.value)) { %><%- inline(item.value) %><% } %>\par\vspace{1.7pt}<% } %>
+<% }); %>
+<% } else if (s.type === 'awards') { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.title) || has(item.date)) { %>{\bfseries\color{atlas} <%= esc(item.title) %><% if (has(item.org)) { %>}\hspace{0.6em}{\itshape\color{atlasmuted} <%= esc(item.org) %><% } %>}\hfill{\small\color{atlasmuted} <%= esc(item.date) %>}\par<% } %>
+<% }); %>
+<% } else { %>
+<% s.items.forEach(function(item) { %>
+<% if (has(item.title) || has(item.start) || has(item.end)) { %>{\bfseries\color{atlas} <%= esc(item.title) %>}\hfill{\small\color{atlasmuted} <%- dateRange(item.start, item.end) %>}\par<% } %>
+<% if (has(item.subtitle) || has(item.location)) { %>{\itshape\color{atlas} <%= esc(item.subtitle) %>}\hfill{\small\color{atlasmuted} <%= esc(item.location) %>}\par<% } %>
+<% if (item.highlights.some(has)) { %>\begin{itemize}
+<% item.highlights.filter(has).forEach(function(h) { %>\item <%- inline(h) %>
+<% }); %>\end{itemize}
+<% } %>\vspace{1.2pt}
+<% }); %>
+<% } %>
+<% }); %>
+\end{document}

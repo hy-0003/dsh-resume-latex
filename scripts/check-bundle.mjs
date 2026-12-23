@@ -19,10 +19,10 @@ if (pkg.exports?.['./client'] !== './client.js') fail('./client export missing')
 if (pkg.exports?.['./icon'] !== './icon.svg') fail('./icon export missing');
 if (!pkg.exports?.['./locale/*.json']) fail('locale export missing');
 
-for (const f of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE', 'locale/zh.json', 'locale/en.json']) {
+for (const f of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'README.zh-CN.md', 'LICENSE', 'locale/zh.json', 'locale/en.json']) {
   if (!exists(f)) fail(`missing ${f}`); else ok(f);
 }
-for (const f of ['index.js', 'lib/plugin.js', 'lib/store.js', 'lib/routes.js', 'lib/tools.js', 'lib/templates.js', 'lib/latex.js', 'lib/tex.js', 'shared/schema.js', 'samples/sample-resume.json']) {
+for (const f of ['index.js', 'lib/plugin.js', 'lib/store.js', 'lib/routes.js', 'lib/tools.js', 'lib/templates.js', 'lib/latex.js', 'lib/tex.js', 'shared/schema.js', 'samples/sample-resume.json', 'samples/sample-resume-en.json']) {
   if (!exists(f)) fail(`missing ${f}`);
 }
 for (const f of ['locale/zh.json', 'locale/en.json']) {

@@ -1,0 +1,13 @@
+{
+  "id": "scholar-cv",
+  "name": "Scholar CV",
+  "description": "A classic centred academic CV with tracked headings, generous whitespace and custom sections for publications, teaching or service. Suited to research and postgraduate applications.",
+  "tags": ["Academic", "Research", "Serif", "Single column"],
+  "accent": "#27384A",
+  "version": "1.0.0",
+  "author": "dsh-resume-latex",
+  "license": "MIT",
+  "paper": "A4",
+  "language": "en",
+  "order": 7
+}

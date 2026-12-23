@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "basics": {
+    "name": "Avery Lin",
+    "headline": "Frontend Engineer",
+    "email": "avery.lin@example.com",
+    "phone": "+1 (555) 010-0142",
+    "location": "Seattle, WA",
+    "website": "averylin.dev",
+    "github": "github.com/averylin",
+    "extras": [
+      {
+        "label": "Availability",
+        "value": "Two weeks' notice"
+      },
+      {
+        "label": "Work Authorization",
+        "value": "Authorized to work in the US"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "summary",
+      "type": "summary",
+      "title": "Summary",
+      "visible": true,
+      "text": "Frontend engineer with two years of experience building accessible, high-performance web applications in React and TypeScript. Led a design-system migration across three product teams and cut median page load time by 45%."
+    },
+    {
+      "id": "education",
+      "type": "education",
+      "title": "Education",
+      "visible": true,
+      "items": [
+        {
+          "school": "Riverton University",
+          "major": "Computer Science",
+          "degree": "B.S.",
+          "start": "2020.09",
+          "end": "2024.06",
+          "location": "Seattle, WA",
+          "gpa": "3.8 / 4.0 (Top 10%)",
+          "highlights": [
+            "Coursework: Data Structures, Operating Systems, Computer Networks, Database Systems"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "experience",
+      "type": "experience",
+      "title": "Experience",
+      "visible": true,
+      "items": [
+        {
+          "company": "Northstar Labs",
+          "role": "Frontend Engineer",
+          "location": "Seattle, WA",
+          "start": "2024.07",
+          "end": "Present",
+          "highlights": [
+            "**Performance:** Split routes by priority and lazy-loaded images, cutting LCP from 3.2s to 1.4s.",
+            "**Design system:** Built a [component library](https://example.com/ui) of 30+ components, raising delivery speed by 40%.",
+            "**Quality:** Added unit and E2E tests to CI, raising critical-flow coverage to 85% and cutting defects by 30%."
+          ]
+        },
+        {
+          "company": "Willow Systems",
+          "role": "Frontend Engineering Intern",
+          "location": "Seattle, WA",
+          "start": "2023.06",
+          "end": "2023.12",
+          "highlights": [
+            "Migrated 12 legacy pages to React and TypeScript, reducing bundle size by 25%."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "projects",
+      "type": "projects",
+      "title": "Projects",
+      "visible": true,
+      "items": [
+        {
+          "name": "ResumeLens — Open-source resume parser",
+          "role": "Core Contributor",
+          "link": "github.com/averylin/resumelens",
+          "start": "2023.03",
+          "end": "2023.08",
+          "highlights": [
+            "Built offline PDF parsing and field extraction with React and Web Workers; 600+ GitHub stars."
+          ]
+        },
+        {
+          "name": "Campus Marketplace",
+          "role": "Frontend Lead",
+          "link": "",
+          "start": "2022.09",
+          "end": "2023.01",
+          "highlights": [
+            "Owned listings, messaging and checkout interfaces for a student marketplace with 3,000+ users."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "type": "skills",
+      "title": "Technical Skills",
+      "visible": true,
+      "items": [
+        {
+          "label": "Frontend",
+          "value": "HTML / CSS / JavaScript / TypeScript / React / Vue"
+        },
+        {
+          "label": "Tooling",
+          "value": "Vite / Webpack / Git / CI/CD / Jest"
+        },
+        {
+          "label": "Other",
+          "value": "Node.js / Python / Figma / LaTeX"
+        }
+      ]
+    },
+    {
+      "id": "awards",
+      "type": "awards",
+      "title": "Awards & Honors",
+      "visible": true,
+      "items": [
+        {
+          "title": "Riverton University Merit Scholarship",
+          "org": "Riverton University",
+          "date": "2022.10"
+        },
+        {
+          "title": "Regional Finalist, Collegiate Mathematical Modeling Contest",
+          "org": "Consortium of Applied Mathematics",
+          "date": "2023.09"
+        }
+      ]
+    }
+  ]
+}

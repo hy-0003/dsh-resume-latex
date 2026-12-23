@@ -1,0 +1,13 @@
+{
+  "id": "atlas-serif",
+  "name": "Atlas Serif",
+  "description": "A warm editorial serif layout with a left-aligned header and restrained green rules. Strong fit for research, strategy and general industry roles.",
+  "tags": ["Single column", "Serif", "General", "Industry"],
+  "accent": "#1F4A3A",
+  "version": "1.0.0",
+  "author": "dsh-resume-latex",
+  "license": "MIT",
+  "paper": "A4",
+  "language": "en",
+  "order": 5
+}
