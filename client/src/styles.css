@@ -358,8 +358,8 @@
   max-width: min(90vw, 560px);
   padding: 9px 16px;
   border-radius: 999px;
-  background: var(--rl-text);
-  color: var(--rl-bg);
+  background: var(--rl-brand-fill);
+  color: var(--rl-on-brand);
   font-size: 12.5px;
   text-align: center;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
@@ -931,12 +931,12 @@
   cursor: pointer;
 }
 
-.rl-filter-chip:hover { color: var(--rl-text); }
+.rl-filter-chip:not(.rl-filter-chip-active):hover { color: var(--rl-text); }
 
 .rl-filter-chip-active {
-  background: var(--rl-text);
-  color: var(--rl-bg);
-  border-color: var(--rl-text);
+  background: var(--rl-brand-fill);
+  color: var(--rl-on-brand);
+  border-color: var(--rl-brand-fill);
 }
 
 .rl-gallery-grid {
